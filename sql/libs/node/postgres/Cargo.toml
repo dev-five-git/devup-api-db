@@ -1,0 +1,20 @@
+[package]
+edition = "2024"
+name = "devup_node_sql_postgres"
+version = "0.0.0"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# Default enable napi4 feature, see https://nodejs.org/api/n-api.html#node-api-version-matrix
+devup_node_sql_pool = { path = "../pool" }
+napi = { version = "2.12.2", default-features = false, features = ["napi4", "tokio_rt"] }
+napi-derive = "2.12.2"
+sqlx = { version = "0.8.3", features = ["postgres"] }
+[build-dependencies]
+napi-build = "2.0.1"
+
+[profile.release]
+lto = true
+strip = "symbols"

@@ -1,0 +1,30 @@
+[project]
+name = "devup-api-fastapi"
+version = "0.1.0"
+description = ""
+authors = [
+    { name = "owjs3901", email = "owjs3901@naver.com" }
+]
+readme = "README.md"
+requires-python = ">=3.13"
+
+dependencies = [
+    "fastapi>=0.115.8",
+    "devup-api-core",
+]
+
+[dependency-groups]
+dev = [
+    "uvicorn>=0.31.0"
+]
+[tool.uv.sources]
+devup-api-core = { workspace = true }
+
+[tool.hatch.build.targets.wheel]
+packages = [
+    "devup_api_fastapi"
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
