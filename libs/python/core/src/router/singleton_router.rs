@@ -12,7 +12,9 @@ impl PySingletonRouter {
     #[new]
     fn new(model: &Bound<'_, PyType>) -> PyResult<Self> {
         let model_name = model.getattr("name")?.extract::<String>()?;
+        println!("get_route_path: {}", get_route_path()?);
         let path = convert_to_route_path(get_route_path()?.as_str());
+        println!("path: {}", path);
         Ok(Self(
             add_singleton_router(SingletonRouter {
                 path,

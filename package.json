@@ -5,7 +5,7 @@
     "build": "node build.js",
     "setup:project": "pnpm build && node project-install.js",
     "project:fastapi": "cd project/python/fastapi && uvicorn main:app --reload",
-    "test": "node test.js",
+    "test": "cargo test && node test.js",
     "test:vitest": "vitest --run"
   },
   "devDependencies": {
