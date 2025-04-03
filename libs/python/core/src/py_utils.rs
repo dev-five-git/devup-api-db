@@ -39,11 +39,8 @@ pub fn get_cwd() -> PyResult<String> {
 pub fn convert_to_route_path(path: &str) -> String {
     let mut result = path.replace("\\", "/");
 
-    if result.starts_with("./") {
-        result = result[2..].to_string();
-    }
-    if result.starts_with(".\\") {
-        result = result[2..].to_string();
+    if result.starts_with(".") {
+        result = result[1..].to_string();
     }
 
     if result.starts_with("/") {
