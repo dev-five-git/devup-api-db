@@ -72,6 +72,7 @@ pub fn convert_to_route_path(path: &str) -> String {
     result
 }
 
+#[cfg(test)]
 mod tests {
     use super::*;
 

@@ -1,5 +1,4 @@
 use crate::py_utils::{convert_to_route_path, get_route_path};
-use crate::Model;
 use api::add_crud_router;
 use api::router::CrudRouter;
 use pyo3::prelude::*;

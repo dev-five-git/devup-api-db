@@ -1,19 +1,14 @@
 mod py_utils;
 mod router;
-use std::collections::HashSet;
 use std::sync::Mutex;
 
-use crate::py_utils::get_route_path;
 use crate::router::auth_router::{get_all_auth_routers, PyAuthRouter};
 use crate::router::crud_router::{get_all_crud_routers, PyCrudRouter};
 use crate::router::custom_router::{get_all_custom_routers, PyCustomRouter};
 use crate::router::proxy_router::{get_all_proxy_routers, PyProxyRouter};
 use crate::router::singleton_router::{get_all_singleton_routers, PySingletonRouter};
 use ::utils::collect_files;
-use api::{
-    add_auth_router, add_crud_router, add_custom_router, add_model, add_proxy_router,
-    add_singleton_router,
-};
+use api::add_model;
 use model::column::{DevupModelColumn, DevupModelColumnType, DevupModelFieldType};
 use model::DevupModel;
 use once_cell::sync::Lazy;

@@ -2,10 +2,9 @@ use std::collections::HashMap;
 
 use devup_database::{DevupSqlPool, DevupSqlPoolOptions};
 use napi::{
-    Env, Error, JsUndefined, Result, Status, Task,
-    bindgen_prelude::{AsyncTask, Undefined},
+    Error, Result, Status,
 };
-use sqlx::{Any, AnyConnection, Column, Execute, Executor, Pool, Row, Transaction, query};
+use sqlx::{Any, Column, Executor, Pool, Row, Transaction, query};
 
 #[macro_use]
 extern crate napi_derive;

@@ -137,13 +137,11 @@ pub fn generate_sql(
     fields.to_sql()
 }
 
+#[cfg(test)]
 mod test {
 
-    use model::column::{
-        DevupModelColumn, DevupModelColumnType, DevupModelFieldType, DevupModelRelation,
-    };
-
     use super::*;
+    use model::column::{DevupModelColumn, DevupModelColumnType, DevupModelRelation};
 
     #[test]
     fn test_generate_sql() {

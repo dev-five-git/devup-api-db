@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use sqlx::{
-    Any, Database, Error, Executor, Pool, Transaction,
+    Any, Error, Pool, Transaction,
     any::{AnyPoolOptions, install_default_drivers},
 };
 

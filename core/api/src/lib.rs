@@ -3,7 +3,7 @@ pub mod auth;
 pub mod router;
 
 use crate::router::{
-    AuthRouter, CrudRouter, CustomRouter, DevupRouter, ProxyRouter, SingletonRouter,
+    AuthRouter, CrudRouter, CustomRouter, ProxyRouter, SingletonRouter,
 };
 use once_cell::sync::Lazy;
 use schema::DevupSchema;
