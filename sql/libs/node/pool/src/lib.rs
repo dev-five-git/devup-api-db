@@ -1,10 +1,9 @@
-use std::collections::HashMap;
-
+mod object;
 use devup_database::{DevupSqlPool, DevupSqlPoolOptions};
-use napi::{
-    Error, Result, Status,
-};
-use sqlx::{Any, Column, Executor, Pool, Row, Transaction, query};
+use napi::bindgen_prelude::*;
+use object::create_object_from_row;
+use serde_json::{Map, Value};
+use sqlx::{Any, Pool, Transaction, query};
 
 #[macro_use]
 extern crate napi_derive;
@@ -81,165 +80,129 @@ impl DevupNodeSqlPool {
     pub async fn execute(
         &self,
         sql: String,
-        params: Vec<String>,
+        params: Option<Vec<String>>,
         tx: Option<&mut DevupNodeSqlTransaction>,
     ) -> Result<()> {
         let mut q = query(&sql);
-        for param in &params {
-            q = q.bind(param);
+        if let Some(params) = params {
+            for param in params {
+                q = q.bind(param);
+            }
         }
+
         match tx {
-            Some(tx) => match q.execute(&mut *tx.inner).await {
-                Ok(_) => Ok(()),
-                Err(e) => Err(Error::new(Status::GenericFailure, e.to_string())),
-            },
+            Some(tx) => q.execute(&mut *tx.inner).await,
             None => match self.get_pool() {
-                Some(pool) => match q.execute(pool).await {
-                    Ok(_) => Ok(()),
-                    Err(e) => Err(Error::new(Status::GenericFailure, e.to_string())),
-                },
-                None => Err(Error::new(
-                    Status::GenericFailure,
-                    "Pool is None".to_string(),
-                )),
+                Some(pool) => q.execute(pool).await,
+                None => {
+                    return Err(Error::new(
+                        Status::GenericFailure,
+                        "Pool is None".to_string(),
+                    ));
+                }
             },
         }
+        .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))?;
+
+        Ok(())
     }
 
     #[napi]
     pub async fn fetch_all(
         &self,
         sql: String,
-        params: Vec<String>,
+        params: Option<Vec<String>>,
         tx: Option<&mut DevupNodeSqlTransaction>,
-    ) -> Result<Vec<HashMap<String, String>>> {
+    ) -> Result<Vec<Map<String, Value>>> {
         let mut q = query(&sql);
-        for param in &params {
-            q = q.bind(param);
-        }
-        match tx {
-            Some(tx) => {
-                let a = match q.fetch_all(&mut *tx.inner).await {
-                    Ok(a) => a,
-                    Err(e) => return Err(Error::new(Status::GenericFailure, e.to_string())),
-                };
-                for row in a {
-                    for col in row.columns() {
-                        println!("row in rust {:?}", col.type_info());
-                        println!("row in rust {:?}", row.get::<i32, usize>(col.ordinal()));
-                    }
-                }
-                Ok(vec![HashMap::new()])
+        if let Some(params) = params {
+            for param in params {
+                q = q.bind(param);
             }
+        }
+
+        let rows = match tx {
+            Some(tx) => q.fetch_all(&mut *tx.inner).await,
             None => match self.get_pool() {
-                Some(pool) => {
-                    let a = match q.fetch_all(pool).await {
-                        Ok(a) => a,
-                        Err(e) => return Err(Error::new(Status::GenericFailure, e.to_string())),
-                    };
-                    for row in a {
-                        for col in row.columns() {
-                            println!("row in rust {:?}", col.type_info());
-                            println!("row in rust {:?}", row.get::<i32, usize>(col.ordinal()));
-                        }
-                    }
-                    Ok(vec![HashMap::new()])
+                Some(pool) => q.fetch_all(pool).await,
+                None => {
+                    return Err(Error::new(
+                        Status::GenericFailure,
+                        "Pool is None".to_string(),
+                    ));
                 }
-                None => Err(Error::new(
-                    Status::GenericFailure,
-                    "Pool is None".to_string(),
-                )),
             },
         }
+        .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))?;
+
+        let mut result = Vec::new();
+        for row in rows {
+            result.push(create_object_from_row(&row));
+        }
+        Ok(result)
     }
 
     #[napi]
     pub async fn fetch_one(
         &self,
         sql: String,
-        params: Vec<String>,
+        params: Option<Vec<String>>,
         tx: Option<&mut DevupNodeSqlTransaction>,
-    ) -> Result<HashMap<String, String>> {
+    ) -> Result<Map<String, Value>> {
         let mut q = query(&sql);
-        for param in &params {
-            q = q.bind(param);
-        }
-        match tx {
-            Some(tx) => {
-                let row = match q.fetch_one(&mut *tx.inner).await {
-                    Ok(a) => a,
-                    Err(e) => return Err(Error::new(Status::GenericFailure, e.to_string())),
-                };
-                for col in row.columns() {
-                    println!("row in rust {:?}", col.type_info());
-                    println!("row in rust {:?}", row.get::<i32, usize>(col.ordinal()));
-                }
-                Ok(HashMap::new())
+        if let Some(params) = params {
+            for param in params {
+                q = q.bind(param);
             }
-            None => match self.get_pool() {
-                Some(pool) => {
-                    let row = match q.fetch_one(pool).await {
-                        Ok(a) => a,
-                        Err(e) => return Err(Error::new(Status::GenericFailure, e.to_string())),
-                    };
-                    Ok(HashMap::new())
-                }
-                None => Err(Error::new(
-                    Status::GenericFailure,
-                    "Pool is None".to_string(),
-                )),
-            },
         }
+
+        Ok(create_object_from_row(
+            &match tx {
+                Some(tx) => q.fetch_one(&mut *tx.inner).await,
+                None => match self.get_pool() {
+                    Some(pool) => q.fetch_one(pool).await,
+                    None => {
+                        return Err(Error::new(
+                            Status::GenericFailure,
+                            "Pool is None".to_string(),
+                        ));
+                    }
+                },
+            }
+            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))?,
+        ))
     }
 
     #[napi]
     pub async fn fetch_optional(
         &self,
         sql: String,
-        params: Vec<String>,
+        params: Option<Vec<String>>,
         tx: Option<&mut DevupNodeSqlTransaction>,
-    ) -> Result<Option<HashMap<String, String>>> {
+    ) -> Result<Option<Map<String, Value>>> {
         let mut q = query(&sql);
-        for param in &params {
-            q = q.bind(param);
-        }
-        match tx {
-            Some(tx) => {
-                match match q.fetch_optional(&mut *tx.inner).await {
-                    Ok(a) => a,
-                    Err(e) => return Err(Error::new(Status::GenericFailure, e.to_string())),
-                } {
-                    Some(row) => {
-                        for col in row.columns() {
-                            println!("row in rust {:?}", col.type_info());
-                            println!("row in rust {:?}", row.get::<i32, usize>(col.ordinal()));
-                        }
-                        Ok(Some(HashMap::new()))
-                    }
-                    None => Ok(None),
-                }
+        if let Some(params) = params {
+            for param in params {
+                q = q.bind(param);
             }
+        }
+
+        match match tx {
+            Some(tx) => q.fetch_optional(&mut *tx.inner).await,
             None => match self.get_pool() {
-                Some(pool) => {
-                    match match q.fetch_optional(pool).await {
-                        Ok(a) => a,
-                        Err(e) => return Err(Error::new(Status::GenericFailure, e.to_string())),
-                    } {
-                        Some(row) => {
-                            for col in row.columns() {
-                                println!("row in rust {:?}", col.type_info());
-                                println!("row in rust {:?}", row.get::<i32, usize>(col.ordinal()));
-                            }
-                            Ok(Some(HashMap::new()))
-                        }
-                        None => Ok(None),
-                    }
+                Some(pool) => q.fetch_optional(pool).await,
+                None => {
+                    return Err(Error::new(
+                        Status::GenericFailure,
+                        "Pool is None".to_string(),
+                    ));
                 }
-                None => Err(Error::new(
-                    Status::GenericFailure,
-                    "Pool is None".to_string(),
-                )),
             },
+        }
+        .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))?
+        {
+            Some(row) => Ok(Some(create_object_from_row(&row))),
+            None => Ok(None),
         }
     }
 

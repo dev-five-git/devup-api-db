@@ -7,7 +7,7 @@ use devup_node_sql_pool::{DevupNodeSqlPool, DevupNodeSqlPoolOptions};
 use napi::Result;
 
 #[napi]
-pub async fn create_mysql_pool(options: DevupNodeSqlPoolOptions) -> Result<DevupNodeSqlPool> {
+pub async fn create_mysql_connection(options: DevupNodeSqlPoolOptions) -> Result<DevupNodeSqlPool> {
   let mut pool = DevupNodeSqlPool::new(options);
   pool.connect().await?;
   Ok(pool)

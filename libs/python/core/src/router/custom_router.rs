@@ -2,7 +2,7 @@ use api::{add_custom_router, router::CustomRouter};
 use pyo3::prelude::*;
 use std::sync::Arc;
 
-use crate::py_utils::get_route_path;
+use crate::py_utils::{convert_to_route_path, get_route_path};
 
 // routes
 #[pyclass(name = "CustomRouter")]
@@ -10,11 +10,12 @@ pub struct PyCustomRouter(Arc<CustomRouter>);
 #[pymethods]
 impl PyCustomRouter {
     #[new]
-    fn new() -> PyResult<Self> {
+    fn new(name: &str) -> PyResult<Self> {
+        let path = convert_to_route_path(get_route_path()?.as_str());
         Ok(Self(
             add_custom_router(CustomRouter {
-                path: get_route_path()?,
-                name: "test".to_string(),
+                path,
+                name: name.to_string(),
                 auth: Default::default(),
                 routes: Default::default(),
             })

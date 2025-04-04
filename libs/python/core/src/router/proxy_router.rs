@@ -2,18 +2,19 @@ use api::{add_proxy_router, router::ProxyRouter};
 use pyo3::prelude::*;
 use std::sync::Arc;
 
-use crate::py_utils::get_route_path;
+use crate::py_utils::{convert_to_route_path, get_route_path};
 
 #[pyclass(name = "ProxyRouter")]
 pub struct PyProxyRouter(Arc<ProxyRouter>);
 #[pymethods]
 impl PyProxyRouter {
     #[new]
-    fn new() -> PyResult<Self> {
+    fn new(name: &str) -> PyResult<Self> {
+        let path = convert_to_route_path(get_route_path()?.as_str());
         Ok(Self(
             add_proxy_router(ProxyRouter {
-                path: get_route_path()?,
-                name: "test".to_string(),
+                path,
+                name: name.to_string(),
             })
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))?,
         ))

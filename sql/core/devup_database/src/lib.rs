@@ -1,8 +1,10 @@
-use std::time::Duration;
+use std::{path::Path, time::Duration};
 
 use sqlx::{
     Any, Error, Pool, Transaction,
     any::{AnyPoolOptions, install_default_drivers},
+    error::ErrorKind,
+    migrate::{MigrationType, Migrator},
 };
 
 pub struct DevupSqlPool {

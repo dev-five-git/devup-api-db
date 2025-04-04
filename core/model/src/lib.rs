@@ -1,7 +1,7 @@
 pub mod column;
 pub mod utils;
 
-use column::DevupModelFieldType;
+pub use column::DevupModelFieldType;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize, Deserialize, Clone)]

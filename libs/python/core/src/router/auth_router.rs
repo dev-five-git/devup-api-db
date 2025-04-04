@@ -1,20 +1,22 @@
 use api::{add_auth_router, router::AuthRouter};
-use pyo3::prelude::*;
+use pyo3::{prelude::*, types::PyType};
 use std::sync::Arc;
 
-use crate::py_utils::get_route_path;
+use crate::py_utils::{convert_to_route_path, get_route_path};
 
 #[pyclass(name = "AuthRouter")]
 pub struct PyAuthRouter(Arc<AuthRouter>);
 #[pymethods]
 impl PyAuthRouter {
     #[new]
-    fn new() -> PyResult<Self> {
+    fn new(model: &Bound<'_, PyType>) -> PyResult<Self> {
+        let model_name = model.getattr("name")?.extract::<String>()?;
+        let path = convert_to_route_path(get_route_path()?.as_str());
         Ok(Self(
             add_auth_router(AuthRouter {
-                path: get_route_path()?,
-                model: "".to_string(),
-                name: "".to_string(),
+                path,
+                model: model_name.clone(),
+                name: model_name,
             })
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))?,
         ))
