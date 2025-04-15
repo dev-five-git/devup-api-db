@@ -1,3 +1,7 @@
 [workspace]
 resolver = "2"
-members = ["core/*", "libs/python/core", "sql/core/*", "sql/libs/*/*"]
+members = ["core/*", "libs/python/router", "libs/python/model", "sql/core/*", "sql/libs/*/*", "libs/node/router", "libs/node/model"]
+
+[profile.release]
+lto = true
+strip = "symbols"

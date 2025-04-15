@@ -1,22 +1,21 @@
 mod py_utils;
-mod router;
+use pyo3_stub_gen::{
+    define_stub_info_gatherer, derive::gen_stub_pyclass, derive::gen_stub_pyclass_enum,
+    derive::gen_stub_pyfunction,
+};
 use std::sync::Mutex;
 
-use crate::router::auth_router::{get_all_auth_routers, PyAuthRouter};
-use crate::router::crud_router::{get_all_crud_routers, PyCrudRouter};
-use crate::router::custom_router::{get_all_custom_routers, PyCustomRouter};
-use crate::router::proxy_router::{get_all_proxy_routers, PyProxyRouter};
-use crate::router::singleton_router::{get_all_singleton_routers, PySingletonRouter};
-use ::utils::collect_files;
 use api::add_model;
-use model::column::{DevupModelColumn, DevupModelColumnType, DevupModelFieldType};
 use model::DevupModel;
+use model::column::{DevupModelColumn, DevupModelColumnType, DevupModelFieldType};
 use once_cell::sync::Lazy;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyType};
-use schema::field::DevupSchemaField;
 use schema::DevupSchema;
+use schema::field::DevupSchemaField;
+use utils::collect_files;
 
+#[gen_stub_pyclass]
 #[pyclass(subclass)]
 #[derive(Debug, Clone)]
 struct Model(DevupModel);
@@ -55,7 +54,7 @@ impl Model {
                         primary_key: false,
                         comment: None,
                         unique: None,
-                        autoincrement: false,
+                        auto_increment: false,
                     };
                     fields.push(DevupModelFieldType::Column(column));
                 }
@@ -71,6 +70,7 @@ impl Model {
     }
 }
 
+#[gen_stub_pyclass]
 #[pyclass]
 struct Column(DevupModelColumn);
 
@@ -89,13 +89,14 @@ impl Column {
             primary_key: false,
             comment: None,
             unique: None,
-            autoincrement: false,
+            auto_increment: false,
         }))
     }
 }
 
 // schema
 
+#[gen_stub_pyclass]
 #[pyclass(subclass)]
 struct Schema(DevupSchema);
 
@@ -107,22 +108,13 @@ impl Schema {
     }
 }
 
+#[gen_stub_pyclass]
 #[pyclass]
 struct Field(DevupSchemaField);
 
 // utils
-#[pyfunction]
-fn import_routes() -> PyResult<()> {
-    Python::with_gil(|py| {
-        for path in collect_files("routes", "py")
-            .map_err(|e| PyErr::new::<pyo3::exceptions::PyImportError, _>(e.to_string()))?
-        {
-            py.import(&path.replace("/", ".").replace("\\", ".")[..path.len() - 3])?;
-        }
-        Ok(())
-    })
-}
 
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn import_models() -> PyResult<()> {
     Python::with_gil(|py| {
@@ -135,6 +127,7 @@ fn import_models() -> PyResult<()> {
     })
 }
 
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn get_all_models(py: Python<'_>) -> PyResult<Vec<Py<PyType>>> {
     let models = MODELS.lock().unwrap();
@@ -147,14 +140,7 @@ fn get_all_models(py: Python<'_>) -> PyResult<Vec<Py<PyType>>> {
 
 /// A Python module implemented in Rust.
 #[pymodule]
-fn devup_api_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    // router
-    m.add_class::<PyCrudRouter>()?;
-    m.add_class::<PySingletonRouter>()?;
-    m.add_class::<PyCustomRouter>()?;
-    m.add_class::<PyProxyRouter>()?;
-    m.add_class::<PyAuthRouter>()?;
-
+fn devup_api_model(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // model
     m.add_class::<Model>()?;
     m.add_class::<Column>()?;
@@ -163,18 +149,28 @@ fn devup_api_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Schema>()?;
     m.add_class::<Field>()?;
 
-    // utils
-    m.add_function(wrap_pyfunction!(import_routes, m)?)?;
-    m.add_function(wrap_pyfunction!(import_models, m)?)?;
-
-    // routes
-    m.add_function(wrap_pyfunction!(get_all_crud_routers, m)?)?;
-    m.add_function(wrap_pyfunction!(get_all_singleton_routers, m)?)?;
-    m.add_function(wrap_pyfunction!(get_all_auth_routers, m)?)?;
-    m.add_function(wrap_pyfunction!(get_all_custom_routers, m)?)?;
-    m.add_function(wrap_pyfunction!(get_all_proxy_routers, m)?)?;
-
     // models
     m.add_function(wrap_pyfunction!(get_all_models, m)?)?;
+    m.add_function(wrap_pyfunction!(import_models, m)?)?;
     Ok(())
+}
+define_stub_info_gatherer!(stub_info);
+
+#[cfg(test)]
+mod tests {
+    use std::{fs, path::Path};
+
+    use super::*;
+
+    #[test]
+    fn generate_stub() {
+        let stub = stub_info();
+        if let Ok(stub) = stub {
+            stub.generate().unwrap();
+            // 파일 이름 변경
+            let path = Path::new("devup-api-model.pyi");
+            let new_path = Path::new("devup_api_model.pyi");
+            fs::rename(path, new_path).unwrap();
+        }
+    }
 }

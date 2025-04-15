@@ -1,5 +1,6 @@
 mod object;
 use devup_database::{DevupSqlPool, DevupSqlPoolOptions};
+use model::get_all_models;
 use napi::bindgen_prelude::*;
 use object::create_object_from_row;
 use serde_json::{Map, Value};
@@ -215,4 +216,10 @@ impl DevupNodeSqlPool {
                 .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))?,
         ))
     }
+}
+
+#[napi]
+pub async fn create_revision(pool: &DevupNodeSqlPool) -> Result<()> {
+    let models = get_all_models();
+    Ok(())
 }

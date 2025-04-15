@@ -1,4 +1,4 @@
-mod revision;
+pub mod revision;
 use std::error::Error;
 
 use model::DevupModel;

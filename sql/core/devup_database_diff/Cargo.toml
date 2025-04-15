@@ -1,0 +1,8 @@
+[package]
+name = "devup_database_diff"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+model = { path = "../../../core/model" }
+devup_migrate = { path = "../devup_migrate" }

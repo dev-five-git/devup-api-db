@@ -1,9 +1,9 @@
 use api_option::DtoType;
-use schema::DevupSchema;
+use schema::{DevupSchema, field::DevupSchemaField};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
-#[derive(Debug, Serialize, Deserialize, Clone, Default)]
+#[derive(Debug, Serialize, Deserialize, Clone, Default, PartialEq, Eq)]
 pub enum DevupModelColumnType {
     String(u32),
     Text,
@@ -26,26 +26,27 @@ pub enum DevupModelColumnType {
 
     // JSON Column
     Any,
-    Array(Box<DevupModelColumn>),
-    Tuple(Vec<DevupSchema>),
-    Object(HashMap<String, DevupSchema>),
+    Array(Box<DevupSchemaField>),
+    Tuple(Vec<DevupSchemaField>),
+    Object(HashMap<String, DevupSchemaField>),
     Schema(DevupSchema),
 }
 
-#[derive(Debug, Serialize, Deserialize, Clone)]
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
 pub enum DevupModelColumnUnique {
     True,
     Key(String),
 }
-#[derive(Debug, Serialize, Deserialize, Clone)]
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
 pub enum DevupModelColumnIndex {
     True,
     Key(String),
 }
-#[derive(Debug, Serialize, Deserialize, Clone)]
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
 pub enum DevupModelColumnDefault {
     Default(String),
     ServerDefault(String),
+    Func(String),
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
@@ -54,13 +55,13 @@ pub enum DevupModelColumnDtoOptionType {
     Each(Vec<DtoType>),
 }
 
-#[derive(Debug, Serialize, Deserialize, Clone)]
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
 pub struct DevupModelColumnDtoOption {
     pub pick: Option<DevupModelColumnDtoOptionType>,
     pub omit: Option<DevupModelColumnDtoOptionType>,
 }
 
-#[derive(Debug, Serialize, Deserialize, Clone, Default)]
+#[derive(Debug, Serialize, Deserialize, Clone, Default, PartialEq, Eq)]
 pub struct DevupModelColumn {
     pub name: String,
     pub r#type: DevupModelColumnType,
@@ -70,7 +71,7 @@ pub struct DevupModelColumn {
     pub foreign_key: Option<String>,
     pub unique: Option<DevupModelColumnUnique>,
     pub index: Option<DevupModelColumnIndex>,
-    pub autoincrement: bool,
+    pub auto_increment: bool,
     pub comment: Option<String>,
     pub dto: Option<DevupModelColumnDtoOption>,
 }

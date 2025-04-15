@@ -14,7 +14,3 @@ napi-derive = "2.16.13"
 sqlx = { version = "0.8.3", features = ["mysql"] }
 [build-dependencies]
 napi-build = "2.1.6"
-
-[profile.release]
-lto = true
-strip = "symbols"

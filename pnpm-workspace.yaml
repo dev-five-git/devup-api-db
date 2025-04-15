@@ -1,2 +1,3 @@
 packages:
   - 'sql/libs/node/*'
+  - 'libs/node/*'

@@ -10,6 +10,7 @@ export interface DevupNodeSqlPoolOptions {
   idleTimeout?: number
   url: string
 }
+export declare function createRevision(pool: DevupNodeSqlPool): Promise<void>
 export declare function createPostgresConnection(options: DevupNodeSqlPoolOptions): Promise<DevupNodeSqlPool>
 export declare class DevupNodeSqlPool {
   execute(sql: string, params?: Array<string> | undefined | null, tx?: DevupNodeSqlTransaction | undefined | null): Promise<void>

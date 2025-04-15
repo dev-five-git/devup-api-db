@@ -2,7 +2,11 @@ import { spawn } from 'node:child_process'
 
 async function buildPython() {
   await spawn('maturin', ['build', '--release', '--out', 'dist'], {
-    cwd: './libs/python/core',
+    cwd: './libs/python/router',
+    stdio: 'inherit',
+  })
+  await spawn('maturin', ['build', '--release', '--out', 'dist'], {
+    cwd: './libs/python/model',
     stdio: 'inherit',
   })
   await spawn('uv', ['sync', '--reinstall'], {

@@ -1,10 +1,10 @@
 
 from typing import TYPE_CHECKING
 
-from fastapi import  Request
+from fastapi import Request
 
 if TYPE_CHECKING:
-    from devup_api_core import CrudRouter
+    from devup_api_router import CrudRouter
     from fastapi import FastAPI
 
 

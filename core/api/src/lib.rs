@@ -2,9 +2,7 @@ pub mod api;
 pub mod auth;
 pub mod router;
 
-use crate::router::{
-    AuthRouter, CrudRouter, CustomRouter, ProxyRouter, SingletonRouter,
-};
+use crate::router::{AuthRouter, CrudRouter, CustomRouter, ProxyRouter, SingletonRouter};
 use once_cell::sync::Lazy;
 use schema::DevupSchema;
 use std::collections::HashMap;

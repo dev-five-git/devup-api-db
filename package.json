@@ -3,20 +3,24 @@
   "name": "devup-api",
   "scripts": {
     "build": "node build.js && pnpm -r build",
-    "setup:project": "pnpm build && node project-install.js",
     "project:fastapi": "cd project/python/fastapi && uvicorn main:app --reload",
     "test": "cargo test && node test.js",
     "test:vitest": "vitest --run"
   },
   "devDependencies": {
     "@devup-sql/sqlite": "workspace:*",
+    "@devup-sql/postgres": "workspace:*",
+    "@devup-sql/mysql": "workspace:*",
+    "@devup-api/model": "workspace:*",
     "@types/node": "^22.13.5",
     "eslint": "^9.21.0",
     "eslint-plugin-devup": "^2.0.3",
+    "reflect-metadata": "^0.2.2",
     "tree-kill": "^1.2.2",
     "typescript": "^5.8.2",
     "vitest": "^3.0.7",
-    "wait-on": "^8.0.2"
+    "wait-on": "^8.0.2",
+    "rollup-plugin-swc": "^0.2.1"
   },
-  "packageManager": "pnpm@10.7.1"
+  "packageManager": "pnpm@10.8.0"
 }

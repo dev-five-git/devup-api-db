@@ -43,9 +43,8 @@ impl DevupSqlPool {
         if let Some(idle_timeout) = self.options.idle_timeout {
             pool = pool.idle_timeout(Duration::from_secs(idle_timeout as u64));
         }
-        let pool = pool.connect(&self.options.url).await?;
 
-        self.pool = Some(pool);
+        self.pool = Some(pool.connect(&self.options.url).await?);
         Ok(())
     }
 

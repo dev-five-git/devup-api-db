@@ -4,8 +4,9 @@ requires-python = ">=3.13"
 
 [manifest]
 members = [
-    "devup-api-core",
     "devup-api-fastapi",
+    "devup-api-model",
+    "devup-api-router",
     "fastapi-project",
     "minions-workspace",
 ]
@@ -117,15 +118,12 @@ wheels = [
 ]
 
 [[package]]
-name = "devup-api-core"
-source = { editable = "libs/python/core" }
-
-[[package]]
 name = "devup-api-fastapi"
 version = "0.1.0"
 source = { editable = "libs/python/fastapi" }
 dependencies = [
-    { name = "devup-api-core" },
+    { name = "devup-api-model" },
+    { name = "devup-api-router" },
     { name = "fastapi" },
 ]
 
@@ -136,12 +134,21 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "devup-api-core", editable = "libs/python/core" },
+    { name = "devup-api-model", editable = "libs/python/model" },
+    { name = "devup-api-router", editable = "libs/python/router" },
     { name = "fastapi", specifier = ">=0.115.8" },
 ]
 
 [package.metadata.requires-dev]
 dev = [{ name = "uvicorn", specifier = ">=0.31.0" }]
+
+[[package]]
+name = "devup-api-model"
+source = { editable = "libs/python/model" }
+
+[[package]]
+name = "devup-api-router"
+source = { editable = "libs/python/router" }
 
 [[package]]
 name = "fastapi"

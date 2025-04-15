@@ -10,7 +10,8 @@ requires-python = ">=3.13"
 
 dependencies = [
     "fastapi>=0.115.8",
-    "devup-api-core",
+    "devup-api-router",
+    "devup-api-model",
 ]
 
 [dependency-groups]
@@ -18,7 +19,8 @@ dev = [
     "uvicorn>=0.31.0"
 ]
 [tool.uv.sources]
-devup-api-core = { workspace = true }
+devup-api-router = { workspace = true }
+devup-api-model = { workspace = true }
 
 [tool.hatch.build.targets.wheel]
 packages = [
