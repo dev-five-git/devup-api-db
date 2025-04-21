@@ -1,5 +1,7 @@
-use std::collections::HashSet;
-
+use devup_node_struct::column::{
+  devup_model_column::JsDevupModelColumn, devup_model_column_type::JsDevupModelColumnType,
+  func::JsFunc,
+};
 use model::{
   DevupModelFieldType,
   column::{
@@ -13,51 +15,11 @@ use napi::{
   bindgen_prelude::*,
 };
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
-// #[derive(Debug, Serialize, Deserialize)]
-#[napi(string_enum)]
-pub enum JsDevupModelColumnType {
-  String,
-  Text,
-  Boolean,
-  Integer,
-  SmallInteger,
-  BigInteger,
-  Float,
-  Number,
-  Date,
-  Time,
-  DateTime,
-  Binary,
-  Enum,
-  // JSON Column
-  Any,
-}
-
-impl From<JsDevupModelColumnType> for DevupModelColumnType {
-  fn from(value: JsDevupModelColumnType) -> Self {
-    match value {
-      JsDevupModelColumnType::String => DevupModelColumnType::String(25),
-      JsDevupModelColumnType::Text => DevupModelColumnType::Text,
-      JsDevupModelColumnType::Boolean => DevupModelColumnType::Boolean,
-      JsDevupModelColumnType::Integer => DevupModelColumnType::Integer,
-      JsDevupModelColumnType::SmallInteger => DevupModelColumnType::SmallInteger,
-      JsDevupModelColumnType::BigInteger => DevupModelColumnType::BigInteger,
-      JsDevupModelColumnType::Float => DevupModelColumnType::Float,
-      JsDevupModelColumnType::Number => DevupModelColumnType::Number,
-      JsDevupModelColumnType::Date => DevupModelColumnType::Date,
-      JsDevupModelColumnType::Time => DevupModelColumnType::Time { timezone: false },
-      JsDevupModelColumnType::DateTime => DevupModelColumnType::DateTime { timezone: false },
-      JsDevupModelColumnType::Binary => DevupModelColumnType::Binary,
-      JsDevupModelColumnType::Enum => DevupModelColumnType::Enum(HashSet::new()),
-      JsDevupModelColumnType::Any => DevupModelColumnType::Any,
-    }
-  }
-}
-
-// #[derive(Debug, Serialize, Deserialize)]
+#[derive(Default)]
 #[napi(object)]
-pub struct JsDevupModelColumn {
+pub struct JsDevupModelColumnOptions {
   pub name: Option<String>,
 
   pub r#type: Option<JsDevupModelColumnType>,
@@ -69,16 +31,17 @@ pub struct JsDevupModelColumn {
   pub nullable: Option<bool>,
   pub primary_key: Option<bool>,
   pub auto_increment: Option<bool>,
-  pub foreign_key: Option<String>,
-  #[napi(ts_type = "string | boolean")]
+  #[napi(ts_type = "string | string[]")]
+  pub foreign_key: Option<JsUnknown>,
+  #[napi(ts_type = "string | boolean | string[]")]
   pub unique: Option<JsUnknown>,
-  #[napi(ts_type = "string | boolean")]
+  #[napi(ts_type = "string | boolean | string[]")]
   pub index: Option<JsUnknown>,
   pub comment: Option<String>,
 }
 
 #[napi(js_name = "Column")]
-pub fn column(env: Env, options: Option<JsDevupModelColumn>) -> Result<JsFunction> {
+pub fn column(env: Env, options: Option<JsDevupModelColumnOptions>) -> Result<JsFunction> {
   env.create_function_from_closure("column", move |ctx| {
     let global = ctx.env.get_global()?;
     let reflect: JsObject = global.get_named_property("Reflect")?;
@@ -104,60 +67,12 @@ pub fn column(env: Env, options: Option<JsDevupModelColumn>) -> Result<JsFunctio
 
     let default_name = ctx.get::<JsString>(1)?.into_utf8()?.as_str()?.to_string();
 
-    array.insert(
-      ctx.env.to_js_value(&DevupModelFieldType::Column(
-        options
-          .as_ref()
-          .map(|options| {
-            Ok::<_, Error>(DevupModelColumn {
-              name: options.name.clone().unwrap_or(default_name.clone()),
-              r#type: options
-                .r#type
-                .unwrap_or(JsDevupModelColumnType::String)
-                .into(),
-              default: options
-                .default
-                .as_ref()
-                .map(|d| get_default(ctx.env, d))
-                .and_then(|d| d.ok())
-                .unwrap_or(None),
-              nullable: options.nullable.unwrap_or(false),
-              primary_key: options.primary_key.unwrap_or(false),
-              foreign_key: options.foreign_key.clone(),
-              auto_increment: options.auto_increment.unwrap_or(false),
-              comment: options.comment.clone(),
-              unique: options
-                .unique
-                .as_ref()
-                .map(|u| get_unique(ctx.env, u))
-                .and_then(|u| u.ok())
-                .unwrap_or(None),
-              index: options
-                .index
-                .as_ref()
-                .map(|i| get_index(ctx.env, i))
-                .and_then(|i| i.ok())
-                .unwrap_or(None),
-              dto: None,
-            })
-          })
-          .unwrap_or_else(|| {
-            Ok(DevupModelColumn {
-              name: default_name,
-              r#type: DevupModelColumnType::String(25),
-              default: None,
-              nullable: false,
-              primary_key: false,
-              foreign_key: None,
-              auto_increment: false,
-              comment: None,
-              unique: None,
-              index: None,
-              dto: None,
-            })
-          })?,
-      ))?,
-    )?;
+    let column = match &options {
+      Some(options) => column_options_to_column(&env, options, default_name)?,
+      None => column_options_to_column(&env, &JsDevupModelColumnOptions::default(), default_name)?,
+    };
+
+    array.insert(ctx.env.to_js_value(&DevupModelFieldType::Column(column))?)?;
 
     define_metadata.call(
       None,
@@ -172,6 +87,40 @@ pub fn column(env: Env, options: Option<JsDevupModelColumn>) -> Result<JsFunctio
   })
 }
 
+fn column_options_to_column(
+  env: &Env,
+  options: &JsDevupModelColumnOptions,
+  default_name: String,
+) -> Result<DevupModelColumn> {
+  Ok(DevupModelColumn {
+    name: options.name.clone().unwrap_or(default_name),
+    r#type: options
+      .r#type
+      .unwrap_or(JsDevupModelColumnType::String)
+      .into(),
+    default: match &options.default {
+      Some(default) => get_default(env, default)?,
+      None => None,
+    },
+    nullable: options.nullable.unwrap_or(false),
+    primary_key: options.primary_key.unwrap_or(false),
+    auto_increment: options.auto_increment.unwrap_or(false),
+    foreign_key: match &options.foreign_key {
+      Some(foreign_key) => get_foreign_key(&env.from_js_value(foreign_key)?)?,
+      None => None,
+    },
+    unique: match &options.unique {
+      Some(unique) => get_unique(&env.from_js_value(unique)?)?,
+      None => None,
+    },
+    index: match &options.index {
+      Some(index) => get_index(&env.from_js_value(index)?)?,
+      None => None,
+    },
+    comment: options.comment.clone(),
+    dto: None,
+  })
+}
 fn get_default(env: &Env, value: &JsUnknown) -> Result<Option<DevupModelColumnDefault>> {
   let ty = value.get_type()?;
 
@@ -189,54 +138,69 @@ fn get_default(env: &Env, value: &JsUnknown) -> Result<Option<DevupModelColumnDe
   }
 }
 
-fn get_unique(env: &Env, value: &JsUnknown) -> Result<Option<DevupModelColumnUnique>> {
-  let ty = value.get_type()?;
-
-  if ty == ValueType::Boolean {
-    if env.from_js_value(value)? {
-      Ok(Some(DevupModelColumnUnique::True))
+fn get_unique(value: &Value) -> Result<Option<Vec<DevupModelColumnUnique>>> {
+  if value.is_boolean() {
+    if value.as_bool().unwrap() {
+      Ok(Some(vec![DevupModelColumnUnique::True]))
     } else {
       Ok(None)
     }
-  } else if ty == ValueType::String {
-    Ok(Some(DevupModelColumnUnique::Key(env.from_js_value(value)?)))
+  } else if value.is_string() {
+    Ok(Some(vec![DevupModelColumnUnique::Key(
+      value.as_str().unwrap().to_string(),
+    )]))
+  } else if value.is_array() {
+    let value = value.as_array().unwrap();
+    let mut unique = Vec::new();
+    for v in value {
+      if let Some(u) = get_unique(v)? {
+        unique.extend(u);
+      }
+    }
+    Ok(Some(unique))
   } else {
     Ok(None)
   }
 }
 
-fn get_index(env: &Env, value: &JsUnknown) -> Result<Option<DevupModelColumnIndex>> {
-  let ty = value.get_type()?;
-
-  if ty == ValueType::Boolean {
-    if env.from_js_value(value)? {
-      Ok(Some(DevupModelColumnIndex::True))
+fn get_index(value: &Value) -> Result<Option<Vec<DevupModelColumnIndex>>> {
+  if value.is_boolean() {
+    if value.as_bool().unwrap() {
+      Ok(Some(vec![DevupModelColumnIndex::True]))
     } else {
       Ok(None)
     }
-  } else if ty == ValueType::String {
-    Ok(Some(DevupModelColumnIndex::Key(env.from_js_value(value)?)))
+  } else if value.is_string() {
+    Ok(Some(vec![DevupModelColumnIndex::Key(
+      value.as_str().unwrap().to_string(),
+    )]))
+  } else if value.is_array() {
+    let value = value.as_array().unwrap();
+    let mut index = Vec::new();
+    for v in value {
+      if let Some(i) = get_index(v)? {
+        index.extend(i);
+      }
+    }
+    Ok(Some(index))
   } else {
     Ok(None)
   }
 }
 
-#[napi(js_name = "Func")]
-#[derive(Debug, Serialize, Deserialize)]
-pub struct JsFunc {
-  pub value: String,
-}
-
-#[napi]
-impl JsFunc {
-  #[napi(factory)]
-  pub fn new(value: String) -> Self {
-    Self { value }
-  }
-  #[napi(factory)]
-  pub fn now() -> Self {
-    Self {
-      value: "now()".to_string(),
+fn get_foreign_key(value: &Value) -> Result<Option<Vec<String>>> {
+  if value.is_string() {
+    Ok(Some(vec![value.as_str().unwrap().to_string()]))
+  } else if value.is_array() {
+    let value = value.as_array().unwrap();
+    let mut foreign_key = Vec::new();
+    for v in value {
+      if let Some(f) = get_foreign_key(v)? {
+        foreign_key.extend(f);
+      }
     }
+    Ok(Some(foreign_key))
+  } else {
+    Ok(None)
   }
 }

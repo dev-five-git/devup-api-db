@@ -6,8 +6,13 @@ version = "0.0.1"
 [dependencies]
 devup_database = { path = "../../../core/devup_database" }
 sqlx = { version = "0.8.3", features = ["runtime-tokio"] }
-napi = { version = "2.16.17", default-features = false, features = ["napi4", "serde-json"] }
+napi = { version = "2.16.17", default-features = false, features = [
+    "napi4",
+    "serde-json",
+] }
 serde_json = "1.0.140"
 serde = { version = "1.0.219" }
 napi-derive = "2.16.13"
 model = { path = "../../../../core/model" }
+devup_node_struct = { path = "../../../../libs/node/struct" }
+devup_migrate = { path = "../../../core/devup_migrate" }

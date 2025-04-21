@@ -1,18 +1,18 @@
-use devup_migrate::revision::{DevupSqlRevision, DevupSqlRevisionAction};
+use devup_migrate::revision::DevupSqlRevisionAction;
 use model::{DevupModel, DevupModelFieldType, column::DevupModelColumn};
 
 pub fn diff_models(
-    old_models: Vec<DevupModel>,
-    new_models: Vec<DevupModel>,
+    old_models: &Vec<DevupModel>,
+    new_models: &Vec<DevupModel>,
 ) -> Vec<DevupSqlRevisionAction> {
     let mut revisions = Vec::new();
 
-    for old_model in &old_models {
+    for old_model in old_models {
         let new_model = new_models.iter().find(|m| m.name == old_model.name);
 
         if new_model.is_none() {
             revisions.push(DevupSqlRevisionAction::DropTable {
-                name: old_model.name.clone(),
+                table: old_model.name.clone(),
             });
         }
     }
@@ -21,11 +21,11 @@ pub fn diff_models(
 
         match old_model {
             Some(old_model) => {
-                revisions.extend(diff_model(old_model, &new_model));
+                revisions.extend(diff_model(old_model, new_model));
             }
             None => {
                 revisions.push(DevupSqlRevisionAction::CreateTable {
-                    name: new_model.name,
+                    table: new_model.name.clone(),
                     columns: new_model
                         .fields
                         .iter()
@@ -94,7 +94,6 @@ fn diff_model(old_model: &DevupModel, new_model: &DevupModel) -> Vec<DevupSqlRev
                 }
                 None => {
                     revisions.push(DevupSqlRevisionAction::AddColumn {
-                        name: new_field.get_name(),
                         column: new_column.clone(),
                         table: new_model.name.clone(),
                     });

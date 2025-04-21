@@ -282,18 +282,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "devup-api-node-model"
-version = "0.0.0"
-dependencies = [
- "model",
- "napi",
- "napi-build",
- "napi-derive",
- "schema",
- "serde",
-]
-
-[[package]]
 name = "devup-api-node-router"
 version = "0.0.0"
 dependencies = [
@@ -331,9 +319,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "devup_api_node_model"
+version = "0.0.0"
+dependencies = [
+ "devup_node_struct",
+ "model",
+ "napi",
+ "napi-build",
+ "napi-derive",
+ "schema",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "devup_database"
 version = "0.1.0"
 dependencies = [
+ "devup_database_diff",
+ "devup_migrate",
+ "model",
  "sqlx",
 ]
 
@@ -352,6 +357,9 @@ dependencies = [
  "chrono",
  "model",
  "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
 ]
 
 [[package]]
@@ -370,6 +378,8 @@ name = "devup_node_sql_pool"
 version = "0.0.1"
 dependencies = [
  "devup_database",
+ "devup_migrate",
+ "devup_node_struct",
  "model",
  "napi",
  "napi-derive",
@@ -398,6 +408,17 @@ dependencies = [
  "napi-build",
  "napi-derive",
  "sqlx",
+]
+
+[[package]]
+name = "devup_node_struct"
+version = "0.0.1"
+dependencies = [
+ "model",
+ "napi",
+ "napi-derive",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -2028,9 +2049,9 @@ checksum = "1f3ccbac311fea05f86f61904b462b55fb3df8837a366dfc601a0161d0532f20"
 
 [[package]]
 name = "tokio"
-version = "1.44.1"
+version = "1.44.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f382da615b842244d4b8738c82ed1275e6c5dd90c459a30941cd07080b06c91a"
+checksum = "e6b88822cbe49de4185e3a4cbf8321dd487cf5fe0c5c65695fef6346371e9c48"
 dependencies = [
  "backtrace",
  "bytes",

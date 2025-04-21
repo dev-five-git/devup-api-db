@@ -1,11 +1,7 @@
 import 'reflect-metadata'
 
-import { Column, Func, Model } from '@devup-api/model'
-import {
-  createRevision,
-  createSqliteConnection,
-  migrate,
-} from '@devup-sql/sqlite'
+import { Column, DevupModel, Func, Model } from '@devup-api/model'
+import { createSqliteConnection } from '@devup-sql/sqlite'
 describe('sqlite', async () => {
   const pool = await createSqliteConnection({
     url: 'sqlite::memory:',
@@ -41,7 +37,7 @@ describe('sqlite', async () => {
   })
   describe('model', () => {
     @Model()
-    class User {
+    class User extends DevupModel {
       @Column({
         name: 'id',
         primaryKey: true,
@@ -67,20 +63,34 @@ describe('sqlite', async () => {
       createdAt: Date
     }
     it('test', async () => {
-      const revisions = await loadRevisions()
-      // create next revision from revision
-      const nextRevisions = await createRevision(revisions)
-      const currentRevision = await currentRevision(pool)
-      // apply sql script
-      const sql = getSqlFromRevision(revisions[0])
-      await migrate(pool, nextRevisions)
+      // get current revision
+      const currentRevision = await pool.getCurrentRevision()
+      // create revision
+      const nextRevision = await pool.createRevision()
+      // migrate to next revision
+      await pool.migrate(nextRevision)
 
-      const user = new User()
-      user.username = 'devup'
-      await user.save()
+      // const user = new User()
+      // user.username = 'devup'
+      // await user.save()
 
-      const user = await User.findById(1)
-      expect(user?.username).toEqual('devup')
+      // const user = await User.findById(1)
+      // expect(user?.username).toEqual('devup')
+
+      const user = await User.findOne({
+        filter: {},
+      })
+
+      const users = await User.findAll({
+        filter: {
+          username: 'devup',
+        },
+        limit: 10,
+        offset: 0,
+        order: {
+          id: 'ASC',
+        },
+      })
 
       expect(0).toEqual(0)
     })

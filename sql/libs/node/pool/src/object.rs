@@ -1,4 +1,3 @@
-use serde::{Serialize, ser::SerializeMap};
 use serde_json::{Map, Value};
 use sqlx::{
     Any, Column, Database, Decode, Row, ValueRef,

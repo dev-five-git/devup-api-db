@@ -18,23 +18,25 @@ pub fn find_foreign_key_target(
     for field in &model.fields {
         if let DevupModelFieldType::Column(column) = field {
             if let Some(foreign_key) = &column.foreign_key {
-                if let Some(relation) = &rel.field {
-                    if column.name != relation.clone() {
-                        continue;
+                for foreign_key in foreign_key {
+                    if let Some(relation) = &rel.field {
+                        if column.name != relation.clone() {
+                            continue;
+                        }
+                        return Ok(FindForeignKeyTargetResult {
+                            field: column.name.clone(),
+                            foreign_key: foreign_key.clone(),
+                        });
                     }
-                    return Ok(FindForeignKeyTargetResult {
-                        field: column.name.clone(),
-                        foreign_key: foreign_key.clone(),
-                    });
-                }
-                if column.name.starts_with(rel.name.as_str()) {
-                    if ret.is_some() {
-                        return Err("Multiple foreign keys found".into());
+                    if column.name.starts_with(rel.name.as_str()) {
+                        if ret.is_some() {
+                            return Err("Multiple foreign keys found".into());
+                        }
+                        ret = Some(FindForeignKeyTargetResult {
+                            field: column.name.clone(),
+                            foreign_key: foreign_key.clone(),
+                        });
                     }
-                    ret = Some(FindForeignKeyTargetResult {
-                        field: column.name.clone(),
-                        foreign_key: foreign_key.clone(),
-                    });
                 }
             }
         }

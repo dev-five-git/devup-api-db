@@ -310,9 +310,10 @@ if (!nativeBinding) {
   throw new Error(`Failed to load native binding`)
 }
 
-const { JsDevupModelColumnType, Column, Func, Model } = nativeBinding
+const { JsDevupModelColumnType, Column, Func, Model, Column } = nativeBinding
 
 module.exports.JsDevupModelColumnType = JsDevupModelColumnType
 module.exports.Column = Column
 module.exports.Func = Func
 module.exports.Model = Model
+module.exports.Column = Column

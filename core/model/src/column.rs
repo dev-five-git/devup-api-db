@@ -68,9 +68,12 @@ pub struct DevupModelColumn {
     pub default: Option<DevupModelColumnDefault>,
     pub nullable: bool,
     pub primary_key: bool,
-    pub foreign_key: Option<String>,
-    pub unique: Option<DevupModelColumnUnique>,
-    pub index: Option<DevupModelColumnIndex>,
+    // multiple foreign key
+    pub foreign_key: Option<Vec<String>>,
+    // multiple unique
+    pub unique: Option<Vec<DevupModelColumnUnique>>,
+    // multiple index
+    pub index: Option<Vec<DevupModelColumnIndex>>,
     pub auto_increment: bool,
     pub comment: Option<String>,
     pub dto: Option<DevupModelColumnDtoOption>,

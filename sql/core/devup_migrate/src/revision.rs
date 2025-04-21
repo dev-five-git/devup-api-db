@@ -6,80 +6,78 @@ use serde::{Deserialize, Serialize};
 #[serde(tag = "action")]
 pub enum DevupSqlRevisionAction {
     CreateTable {
-        name: String,
+        table: String,
         columns: Vec<DevupModelColumn>,
     },
     DropTable {
-        name: String,
+        table: String,
     },
     AddColumn {
-        name: String,
-        column: DevupModelColumn,
         table: String,
+        column: DevupModelColumn,
     },
     RenameColumn {
-        name: String,
         table: String,
+        name: String,
         new_name: String,
     },
     ChangeColumnType {
-        name: String,
         table: String,
+        name: String,
         new_type: DevupModelColumnType,
     },
     ChangeColumnDefault {
-        name: String,
         table: String,
+        name: String,
         new_default: Option<DevupModelColumnDefault>,
     },
     ChangeColumnNullability {
-        name: String,
         table: String,
+        name: String,
         new_nullability: bool,
     },
     ChangeColumnComment {
-        name: String,
         table: String,
+        name: String,
         new_comment: Option<String>,
     },
     ChangeColumnAutoIncrement {
-        name: String,
         table: String,
+        name: String,
         new_auto_increment: bool,
     },
     DropColumn {
-        name: String,
         table: String,
+        name: String,
     },
     AddIndex {
-        name: String,
-        column: String,
         table: String,
+        column: String,
+        name: Option<String>,
     },
     DropIndex {
-        name: String,
         column: String,
         table: String,
+        name: Option<String>,
     },
     AddForeignKey {
-        name: String,
-        column: String,
         table: String,
+        column: String,
         foreign_key: String,
     },
     DropForeignKey {
-        name: String,
-        column: String,
         table: String,
+        column: String,
+        foreign_key: String,
     },
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct DevupSqlRevision {
-    name: String,
-    version: i32,
-    description: String,
-    created_at: DateTime<Utc>,
-    up: Vec<DevupSqlRevisionAction>,
-    down: Vec<DevupSqlRevisionAction>,
+    pub name: String,
+    pub version: i32,
+    pub description: String,
+    pub created_at: DateTime<Utc>,
+    pub up: Vec<DevupSqlRevisionAction>,
+    pub down: Vec<DevupSqlRevisionAction>,
 }

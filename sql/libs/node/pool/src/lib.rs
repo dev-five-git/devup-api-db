@@ -1,6 +1,7 @@
+mod migrate;
 mod object;
 use devup_database::{DevupSqlPool, DevupSqlPoolOptions};
-use model::get_all_models;
+use devup_migrate::{get_all_revisions, revision::DevupSqlRevision};
 use napi::bindgen_prelude::*;
 use object::create_object_from_row;
 use serde_json::{Map, Value};
@@ -216,10 +217,28 @@ impl DevupNodeSqlPool {
                 .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))?,
         ))
     }
-}
 
-#[napi]
-pub async fn create_revision(pool: &DevupNodeSqlPool) -> Result<()> {
-    let models = get_all_models();
-    Ok(())
+    #[napi]
+    pub async fn get_current_revision(&self) -> Result<i32> {
+        self.inner
+            .get_current_revision()
+            .await
+            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))
+    }
+
+    #[napi]
+    pub async fn create_revision(&self) -> Result<i32> {
+        self.inner
+            .create_revision()
+            .await
+            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))
+    }
+
+    #[napi]
+    pub async fn migrate(&self, target_revision: i32) -> Result<()> {
+        self.inner
+            .migrate(target_revision)
+            .await
+            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))
+    }
 }

@@ -34,6 +34,31 @@ export interface JsDevupModelColumn {
 export declare function Column(options?: JsDevupModelColumn | undefined | null): (...args: any[]) => any
 /** Model decorator */
 export declare function Model(name?: string | undefined | null): (...args: any[]) => any
+export interface JsDevupModelColumn {
+  name: string
+  type: JsDevupModelColumnType
+  default: Func | string | boolean | number | null | (() => string | number | boolean | null)
+  nullable: boolean
+  primaryKey: boolean
+  autoIncrement: boolean
+  foreignKey?: unknown
+  unique?: string | boolean | string[]
+  index?: string | boolean | string[]
+  comment?: string
+}
+export interface JsDevupModelColumnOptions {
+  name?: string
+  type?: JsDevupModelColumnType
+  default?: Func | string | boolean | number | null | (() => string | number | boolean | null)
+  nullable?: boolean
+  primaryKey?: boolean
+  autoIncrement?: boolean
+  foreignKey?: string | string[]
+  unique?: string | boolean | string[]
+  index?: string | boolean | string[]
+  comment?: string
+}
+export declare function Column(options?: JsDevupModelColumnOptions | undefined | null): (...args: any[]) => any
 export type JsFunc = Func
 export declare class Func {
   value: string

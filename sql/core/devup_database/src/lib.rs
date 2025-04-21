@@ -1,7 +1,15 @@
+use devup_migrate::get_all_revisions;
+use devup_migrate::revision::DevupSqlRevision;
+use devup_migrate::{
+    generate::generate_models_from_revisions, generate_revision_sql::generate_revision_action_sql,
+};
+use model::{DevupModel, get_all_models};
+use sqlx::query;
 use std::{path::Path, time::Duration};
 
+use devup_database_diff::diff_models;
 use sqlx::{
-    Any, Error, Pool, Transaction,
+    Any, Error, Executor, Pool, Row, Transaction,
     any::{AnyPoolOptions, install_default_drivers},
     error::ErrorKind,
     migrate::{MigrationType, Migrator},
@@ -45,6 +53,87 @@ impl DevupSqlPool {
         }
 
         self.pool = Some(pool.connect(&self.options.url).await?);
+        Ok(())
+    }
+
+    pub async fn get_current_revision(&self) -> Result<i32, Error> {
+        if let Some(pool) = &self.pool {
+            let revision = pool
+                .fetch_one("SELECT MAX(version) as version FROM devup_revisions")
+                .await?;
+            Ok(revision.try_get::<i32, usize>(0).unwrap())
+        } else {
+            Err(Error::PoolClosed)
+        }
+    }
+
+    pub async fn create_revision(&self) -> Result<i32, Box<dyn std::error::Error>> {
+        let revisions = get_all_revisions(None).await?;
+        if revisions.is_empty() {
+            return Err("No revisions found".into());
+        }
+
+        let old_models = generate_models_from_revisions(&revisions);
+        let revision = revisions.last().unwrap();
+        let models: Vec<DevupModel> = get_all_models()
+            .iter()
+            .map(|m| m.as_ref().clone())
+            .collect();
+        let revisions = diff_models(&old_models, &models);
+        if revisions.is_empty() {
+            return Err("No changes to apply".into());
+        }
+        Ok(revision.version)
+    }
+    pub async fn migrate(&self, target_revision: i32) -> Result<(), Box<dyn std::error::Error>> {
+        let revisions = get_all_revisions(None).await?;
+        if revisions.is_empty() {
+            return Err("No revisions found".into());
+        }
+
+        let current_revision = self.get_current_revision().await?;
+        if current_revision == target_revision {
+            return Ok(());
+        }
+
+        // not found target revision
+        if !revisions.iter().any(|r| r.version == target_revision) {
+            return Err("Target revision not found".into());
+        }
+        let target_max_revision = current_revision.max(target_revision);
+        let target_min_revision = current_revision.min(target_revision);
+
+        let mut tmp_revisions: Vec<DevupSqlRevision> = vec![];
+        for revision in revisions {
+            if revision.version <= target_max_revision && revision.version >= target_min_revision {
+                tmp_revisions.push(revision);
+            }
+        }
+
+        if target_revision < current_revision {
+            tmp_revisions.reverse();
+        }
+
+        let mut tx = self.begin().await?;
+        // if revision is greater than current revision, apply up actions
+        // if revision is less than current revision, apply down actions
+        for revision in tmp_revisions {
+            for action in if target_revision > current_revision {
+                &revision.up
+            } else {
+                &revision.down
+            } {
+                let result = generate_revision_action_sql(action);
+                for action in result.result {
+                    let mut query = query(&action.sql);
+                    for param in action.params {
+                        query = query.bind(param);
+                    }
+                    query.execute(&mut *tx).await?;
+                }
+            }
+        }
+        self.commit(tx).await?;
         Ok(())
     }
 

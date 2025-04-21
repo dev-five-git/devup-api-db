@@ -310,9 +310,10 @@ if (!nativeBinding) {
   throw new Error(`Failed to load native binding`)
 }
 
-const { DevupNodeSqlPool, DevupNodeSqlTransaction, createRevision, createPostgresConnection } = nativeBinding
+const { JsDevupModelColumnType, Func, DevupNodeSqlPool, DevupNodeSqlTransaction, createPostgresConnection } = nativeBinding
 
+module.exports.JsDevupModelColumnType = JsDevupModelColumnType
+module.exports.Func = Func
 module.exports.DevupNodeSqlPool = DevupNodeSqlPool
 module.exports.DevupNodeSqlTransaction = DevupNodeSqlTransaction
-module.exports.createRevision = createRevision
 module.exports.createPostgresConnection = createPostgresConnection
