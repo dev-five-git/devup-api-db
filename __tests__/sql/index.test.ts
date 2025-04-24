@@ -44,17 +44,18 @@ describe('sqlite', async () => {
           primaryKey: true,
           autoIncrement: true,
         })
-        id?: number
+        id: number
 
         @Column({
           // server default
           default: 'devup',
         })
-        username?: string
+        username: string
 
         @Column({
           // local default
           default: () => 'Hello',
+          nullable: true,
         })
         tag?: string
 
@@ -63,18 +64,39 @@ describe('sqlite', async () => {
         })
         createdAt: Date
       }
-      // get current revision
-      const currentRevision = await pool.getCurrentRevision()
-      // // create revision
-      const nextRevision = await pool.createRevision()
-      const revisionSql = await pool.getRevisionSql(nextRevision, true)
-      console.log(revisionSql)
-      // // migrate to next revision
-      // await pool.migrate(nextRevision)
 
-      // const user = new User()
-      // user.username = 'devup'
-      // await user.save()
+      const hasRevision = await pool.hasRevision()
+      if (!hasRevision) {
+        await pool.setupRevision()
+      }
+      // get current revision
+      expect(await pool.getCurrentRevision()).toBe(0)
+      // create revision
+      const nextRevision = await pool.createRevision()
+      expect(nextRevision).toBe(1)
+      const revisionSql = await pool.getRevisionSql(nextRevision, true)
+      expect(revisionSql).toEqual([
+        {
+          sql: `CREATE TABLE "User" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "username" TEXT, "tag" TEXT, "createdAt" TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP))`,
+          revision: 1,
+        },
+      ])
+      expect(await pool.getCurrentRevision()).toBe(0)
+      // // migrate to next revision
+      await pool.migrate(nextRevision)
+
+      expect(await pool.getCurrentRevision()).toBe(1)
+      const user = User.create({
+        username: 'devup',
+        createdAt: new Date(),
+        id: 1,
+        tag: '',
+      })
+
+      user.username = 'devup'
+      await user.save()
+
+      const user2 = new User()
 
       // const user = await User.findById(1)
       // expect(user?.username).toEqual('devup')

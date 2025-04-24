@@ -2,8 +2,7 @@ use devup_node_struct::column::{devup_model_column_type::JsDevupModelColumnType,
 use model::{
   DevupModelFieldType,
   column::{
-    DevupModelColumn, DevupModelColumnDefault, DevupModelColumnIndex, DevupModelColumnType,
-    DevupModelColumnUnique,
+    DevupModelColumn, DevupModelColumnDefault, DevupModelColumnIndex, DevupModelColumnUnique,
   },
 };
 

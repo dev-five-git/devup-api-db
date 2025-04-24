@@ -1,30 +1,40 @@
 export * from './index'
 export class DevupModel {
+  static create<T extends typeof DevupModel>(
+    this: T,
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    params: {
+      [key in ExtractFieldKeys<InstanceType<T>>]: InstanceType<T>[key]
+    },
+  ): InstanceType<T> {
+    throw new Error('Method not implemented.')
+  }
+
   save(): Promise<void> {
     throw new Error('Method not implemented.')
   }
 
-  static findById<T, I extends InstanceType<T>>(
+  static findById<T extends typeof DevupModel>(
     this: T,
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     id: number,
-  ): Promise<I> {
+  ): Promise<InstanceType<T>> {
     throw new Error('Method not implemented.')
   }
 
-  static findAll<T, I extends InstanceType<T>>(
+  static findAll<T extends typeof DevupModel>(
     this: T,
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    options: DeepPartial<FindOptions<I>>,
-  ): Promise<I[]> {
+    options: DeepPartial<FindOptions<InstanceType<T>>>,
+  ): Promise<InstanceType<T>[]> {
     throw new Error('Method not implemented.')
   }
 
-  static findOne<T, I extends InstanceType<T>>(
+  static findOne<T extends typeof DevupModel>(
     this: T,
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    options: DeepPartial<FilterOptions<I>>,
-  ): Promise<I> {
+    options: DeepPartial<FilterOptions<InstanceType<T>>>,
+  ): Promise<InstanceType<T>> {
     throw new Error('Method not implemented.')
   }
 }
