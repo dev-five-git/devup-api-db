@@ -64,11 +64,11 @@ describe('sqlite', async () => {
         createdAt: Date
       }
       // get current revision
-      // const currentRevision = await pool.getCurrentRevision()
+      const currentRevision = await pool.getCurrentRevision()
       // // create revision
-      // const nextRevision = await pool.createRevision()
-      // const revisionSql = await pool.getRevisionSql(nextRevision, true)
-      // console.log(revisionSql)
+      const nextRevision = await pool.createRevision()
+      const revisionSql = await pool.getRevisionSql(nextRevision, true)
+      console.log(revisionSql)
       // // migrate to next revision
       // await pool.migrate(nextRevision)
 
