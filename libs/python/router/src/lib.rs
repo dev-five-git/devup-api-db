@@ -1,6 +1,5 @@
 mod py_utils;
 mod router;
-use std::sync::Mutex;
 
 use crate::router::auth_router::{PyAuthRouter, get_all_auth_routers};
 
@@ -9,15 +8,9 @@ use crate::router::crud_router::{PyCrudRouter, get_all_crud_routers};
 use crate::router::custom_router::{PyCustomRouter, get_all_custom_routers};
 use crate::router::proxy_router::{PyProxyRouter, get_all_proxy_routers};
 use crate::router::singleton_router::{PySingletonRouter, get_all_singleton_routers};
-use api::add_model;
-use model::DevupModel;
-use once_cell::sync::Lazy;
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyType};
 use pyo3_stub_gen::define_stub_info_gatherer;
 use pyo3_stub_gen::derive::gen_stub_pyfunction;
-use schema::DevupSchema;
-use schema::field::DevupSchemaField;
 use utils::collect_files;
 
 // utils

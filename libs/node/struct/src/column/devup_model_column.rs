@@ -2,17 +2,19 @@ use model::column::{
     DevupModelColumn, DevupModelColumnDefault, DevupModelColumnIndex, DevupModelColumnUnique,
 };
 use napi::{
-    Env, JsError, JsString, JsUnknown, NapiRaw, ValueType,
+    JsString, JsUnknown, ValueType,
     bindgen_prelude::{Array, FromNapiValue},
 };
 use napi_derive::napi;
 
-use super::{devup_model_column_type::JsDevupModelColumnType, func::JsFunc};
+use super::devup_model_column_type::JsDevupModelColumnType;
 
-#[napi(object)]
+/// DevupModelColumn
+#[napi(object, js_name = "DevupModelColumn")]
 pub struct JsDevupModelColumn {
     pub name: String,
 
+    #[napi(ts_type = "DevupModelColumnType")]
     pub r#type: JsDevupModelColumnType,
 
     #[napi(

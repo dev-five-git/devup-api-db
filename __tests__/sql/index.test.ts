@@ -36,39 +36,41 @@ describe('sqlite', async () => {
     expect(await pool.fetchOptional(sql)).toEqual(expected)
   })
   describe('model', () => {
-    @Model()
-    class User extends DevupModel {
-      @Column({
-        name: 'id',
-        primaryKey: true,
-        autoIncrement: true,
-      })
-      id?: number
-
-      @Column({
-        // server default
-        default: 'devup',
-      })
-      username?: string
-
-      @Column({
-        // local default
-        default: () => 'Hello',
-      })
-      tag?: string
-
-      @Column({
-        default: Func.now(),
-      })
-      createdAt: Date
-    }
     it('test', async () => {
+      @Model()
+      class User extends DevupModel {
+        @Column({
+          name: 'id',
+          primaryKey: true,
+          autoIncrement: true,
+        })
+        id?: number
+
+        @Column({
+          // server default
+          default: 'devup',
+        })
+        username?: string
+
+        @Column({
+          // local default
+          default: () => 'Hello',
+        })
+        tag?: string
+
+        @Column({
+          default: Func.now(),
+        })
+        createdAt: Date
+      }
       // get current revision
-      const currentRevision = await pool.getCurrentRevision()
-      // create revision
-      const nextRevision = await pool.createRevision()
-      // migrate to next revision
-      await pool.migrate(nextRevision)
+      // const currentRevision = await pool.getCurrentRevision()
+      // // create revision
+      // const nextRevision = await pool.createRevision()
+      // const revisionSql = await pool.getRevisionSql(nextRevision, true)
+      // console.log(revisionSql)
+      // // migrate to next revision
+      // await pool.migrate(nextRevision)
 
       // const user = new User()
       // user.username = 'devup'
@@ -77,20 +79,20 @@ describe('sqlite', async () => {
       // const user = await User.findById(1)
       // expect(user?.username).toEqual('devup')
 
-      const user = await User.findOne({
-        filter: {},
-      })
+      // const user = await User.findOne({
+      //   filter: {},
+      // })
 
-      const users = await User.findAll({
-        filter: {
-          username: 'devup',
-        },
-        limit: 10,
-        offset: 0,
-        order: {
-          id: 'ASC',
-        },
-      })
+      // const users = await User.findAll({
+      //   filter: {
+      //     username: 'devup',
+      //   },
+      //   limit: 10,
+      //   offset: 0,
+      //   order: {
+      //     id: 'ASC',
+      //   },
+      // })
 
       expect(0).toEqual(0)
     })

@@ -230,7 +230,7 @@ mod test {
             DevupModelFieldType::Column(DevupModelColumn {
                 name: "user_id".to_string(),
                 r#type: DevupModelColumnType::Integer,
-                foreign_key: Some("user.id".to_string()),
+                foreign_key: Some(vec!["user.id".to_string()]),
                 ..Default::default()
             }),
             DevupModelFieldType::Relation(DevupModelRelation {

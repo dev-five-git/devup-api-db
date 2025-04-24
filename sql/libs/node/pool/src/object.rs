@@ -1,7 +1,7 @@
 use serde_json::{Map, Value};
 use sqlx::{
-    Any, Column, Database, Decode, Row, ValueRef,
-    any::{AnyRow, AnyTypeInfoKind, AnyValue, AnyValueRef},
+    Column, Row, ValueRef,
+    any::{AnyRow, AnyTypeInfoKind},
 };
 
 fn get_value_from_type_info(

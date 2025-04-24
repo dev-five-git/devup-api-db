@@ -1,7 +1,4 @@
-use devup_node_struct::column::{
-  devup_model_column::JsDevupModelColumn, devup_model_column_type::JsDevupModelColumnType,
-  func::JsFunc,
-};
+use devup_node_struct::column::{devup_model_column_type::JsDevupModelColumnType, func::JsFunc};
 use model::{
   DevupModelFieldType,
   column::{
@@ -10,18 +7,15 @@ use model::{
   },
 };
 
-use napi::{
-  Env, JSON, JsFunction, JsObject, JsString, JsTypedArray, JsUnknown, NapiRaw, NapiValue,
-  bindgen_prelude::*,
-};
-use serde::{Deserialize, Serialize};
+use napi::{Env, JsFunction, JsObject, JsString, JsUnknown, bindgen_prelude::*};
 use serde_json::Value;
 
 #[derive(Default)]
-#[napi(object)]
+#[napi(object, js_name = "DevupModelColumnOptions")]
 pub struct JsDevupModelColumnOptions {
   pub name: Option<String>,
 
+  #[napi(ts_type = "DevupModelColumnType")]
   pub r#type: Option<JsDevupModelColumnType>,
 
   #[napi(
@@ -40,6 +34,7 @@ pub struct JsDevupModelColumnOptions {
   pub comment: Option<String>,
 }
 
+/// Column decorator
 #[napi(js_name = "Column")]
 pub fn column(env: Env, options: Option<JsDevupModelColumnOptions>) -> Result<JsFunction> {
   env.create_function_from_closure("column", move |ctx| {

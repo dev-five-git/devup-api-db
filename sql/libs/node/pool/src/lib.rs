@@ -1,7 +1,6 @@
 mod migrate;
 mod object;
 use devup_database::{DevupSqlPool, DevupSqlPoolOptions};
-use devup_migrate::{get_all_revisions, revision::DevupSqlRevision};
 use napi::bindgen_prelude::*;
 use object::create_object_from_row;
 use serde_json::{Map, Value};
@@ -17,6 +16,12 @@ pub struct DevupNodeSqlPoolOptions {
     pub max_lifetime: Option<u32>,
     pub idle_timeout: Option<u32>,
     pub url: String,
+}
+
+#[napi(object)]
+pub struct GenerateRevisionActionSqlWithParams {
+    pub sql: String,
+    pub params: Vec<String>,
 }
 
 #[napi]
@@ -240,5 +245,31 @@ impl DevupNodeSqlPool {
             .migrate(target_revision)
             .await
             .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))
+    }
+
+    #[napi]
+    pub async fn get_revision_sql(
+        &self,
+        revision: i32,
+        is_up: bool,
+    ) -> Result<Vec<GenerateRevisionActionSqlWithParams>> {
+        self.inner
+            .get_revision_sql(revision, is_up)
+            .await
+            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))
+            .map(|result| {
+                result
+                    .iter()
+                    .flat_map(|r| {
+                        r.result
+                            .iter()
+                            .map(|r| GenerateRevisionActionSqlWithParams {
+                                sql: r.sql.clone(),
+                                params: r.params.clone(),
+                            })
+                            .collect::<Vec<_>>()
+                    })
+                    .collect()
+            })
     }
 }

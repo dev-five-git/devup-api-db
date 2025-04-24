@@ -34,9 +34,10 @@ export interface JsDevupModelColumn {
 export declare function Column(options?: JsDevupModelColumn | undefined | null): (...args: any[]) => any
 /** Model decorator */
 export declare function Model(name?: string | undefined | null): (...args: any[]) => any
-export interface JsDevupModelColumn {
+/** DevupModelColumn */
+export interface DevupModelColumn {
   name: string
-  type: JsDevupModelColumnType
+  type: DevupModelColumnType
   default: Func | string | boolean | number | null | (() => string | number | boolean | null)
   nullable: boolean
   primaryKey: boolean
@@ -46,9 +47,26 @@ export interface JsDevupModelColumn {
   index?: string | boolean | string[]
   comment?: string
 }
-export interface JsDevupModelColumnOptions {
+/** DevupModelColumnType */
+export const enum DevupModelColumnType {
+  String = 'String',
+  Text = 'Text',
+  Boolean = 'Boolean',
+  Integer = 'Integer',
+  SmallInteger = 'SmallInteger',
+  BigInteger = 'BigInteger',
+  Float = 'Float',
+  Number = 'Number',
+  Date = 'Date',
+  Time = 'Time',
+  DateTime = 'DateTime',
+  Binary = 'Binary',
+  Enum = 'Enum',
+  Any = 'Any'
+}
+export interface DevupModelColumnOptions {
   name?: string
-  type?: JsDevupModelColumnType
+  type?: DevupModelColumnType
   default?: Func | string | boolean | number | null | (() => string | number | boolean | null)
   nullable?: boolean
   primaryKey?: boolean
@@ -58,7 +76,8 @@ export interface JsDevupModelColumnOptions {
   index?: string | boolean | string[]
   comment?: string
 }
-export declare function Column(options?: JsDevupModelColumnOptions | undefined | null): (...args: any[]) => any
+/** Column decorator */
+export declare function Column(options?: DevupModelColumnOptions | undefined | null): (...args: any[]) => any
 export type JsFunc = Func
 export declare class Func {
   value: string

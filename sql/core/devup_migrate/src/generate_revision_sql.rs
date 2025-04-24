@@ -1,6 +1,4 @@
-use crate::revision::{DevupSqlRevision, DevupSqlRevisionAction};
-use sqlx::query::Query;
-use sqlx::{Any, Database, Pool, Transaction, query};
+use crate::revision::DevupSqlRevisionAction;
 
 pub struct GenerateRevisionActionSqlWithParams {
     pub sql: String,

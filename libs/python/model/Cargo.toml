@@ -10,7 +10,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 once_cell = "1.21.3"
-pyo3 = { version = "0.24.1", features = ["experimental-inspect"] }
+pyo3 = { version = "0.24.2", features = ["experimental-inspect"] }
 api = { path = "../../../core/api" }
 utils = { path = "../../../core/utils" }
 model = { path = "../../../core/model" }

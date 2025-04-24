@@ -1,3 +1,4 @@
+use devup_migrate::generate_revision_sql::GenerateRevisionActionSqlResult;
 use devup_migrate::get_all_revisions;
 use devup_migrate::revision::DevupSqlRevision;
 use devup_migrate::{
@@ -5,14 +6,12 @@ use devup_migrate::{
 };
 use model::{DevupModel, get_all_models};
 use sqlx::query;
-use std::{path::Path, time::Duration};
+use std::time::Duration;
 
 use devup_database_diff::diff_models;
 use sqlx::{
     Any, Error, Executor, Pool, Row, Transaction,
     any::{AnyPoolOptions, install_default_drivers},
-    error::ErrorKind,
-    migrate::{MigrationType, Migrator},
 };
 
 pub struct DevupSqlPool {
@@ -85,6 +84,25 @@ impl DevupSqlPool {
         }
         Ok(revision.version)
     }
+
+    pub async fn get_revision_sql(
+        &self,
+        revision: i32,
+        is_up: bool,
+    ) -> Result<Vec<GenerateRevisionActionSqlResult>, Box<dyn std::error::Error>> {
+        let revisions = get_all_revisions(None).await?;
+        if let Some(revision) = revisions.iter().find(|r| r.version == revision) {
+            let mut result = Vec::new();
+            for action in if is_up { &revision.up } else { &revision.down } {
+                let sql = generate_revision_action_sql(action);
+                result.push(sql);
+            }
+            Ok(result)
+        } else {
+            Err("Revision not found".into())
+        }
+    }
+
     pub async fn migrate(&self, target_revision: i32) -> Result<(), Box<dyn std::error::Error>> {
         let revisions = get_all_revisions(None).await?;
         if revisions.is_empty() {

@@ -11,6 +11,6 @@ crate-type = ["cdylib"]
 devup_node_sql_pool = { path = "../pool" }
 napi = { version = "2.16.17", default-features = false, features = ["napi4", "tokio_rt"] }
 napi-derive = "2.16.13"
-sqlx = { version = "0.8.3", features = ["postgres"] }
+sqlx = { version = "0.8.5", features = ["postgres"] }
 [build-dependencies]
 napi-build = "2.1.6"
