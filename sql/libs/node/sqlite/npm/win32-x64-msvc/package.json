@@ -1,5 +1,5 @@
 {
-  "name": "@devup-sql/postgres-win32-x64-msvc",
+  "name": "@devup-sql/sqlite-win32-x64-msvc",
   "version": "0.0.0",
   "os": [
     "win32"
@@ -7,9 +7,9 @@
   "cpu": [
     "x64"
   ],
-  "main": "postgres.win32-x64-msvc.node",
+  "main": "sqlite.win32-x64-msvc.node",
   "files": [
-    "postgres.win32-x64-msvc.node"
+    "sqlite.win32-x64-msvc.node"
   ],
   "license": "MIT",
   "engines": {
