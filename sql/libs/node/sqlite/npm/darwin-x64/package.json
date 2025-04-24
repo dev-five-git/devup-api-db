@@ -1,5 +1,5 @@
 {
-  "name": "@devup-sql/postgres-darwin-x64",
+  "name": "@devup-sql/sqlite-darwin-x64",
   "version": "0.0.0",
   "os": [
     "darwin"
@@ -7,9 +7,9 @@
   "cpu": [
     "x64"
   ],
-  "main": "postgres.darwin-x64.node",
+  "main": "sqlite.darwin-x64.node",
   "files": [
-    "postgres.darwin-x64.node"
+    "sqlite.darwin-x64.node"
   ],
   "license": "MIT",
   "engines": {

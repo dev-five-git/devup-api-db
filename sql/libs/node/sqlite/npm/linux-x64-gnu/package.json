@@ -1,5 +1,5 @@
 {
-  "name": "@devup-sql/postgres-linux-x64-gnu",
+  "name": "@devup-sql/sqlite-linux-x64-gnu",
   "version": "0.0.0",
   "os": [
     "linux"
@@ -7,9 +7,9 @@
   "cpu": [
     "x64"
   ],
-  "main": "postgres.linux-x64-gnu.node",
+  "main": "sqlite.linux-x64-gnu.node",
   "files": [
-    "postgres.linux-x64-gnu.node"
+    "sqlite.linux-x64-gnu.node"
   ],
   "license": "MIT",
   "engines": {
