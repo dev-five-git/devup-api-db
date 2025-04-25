@@ -66,6 +66,7 @@ describe('sqlite', async () => {
       }
 
       const hasRevision = await pool.hasRevision()
+      expect(hasRevision).toBe(false)
       if (!hasRevision) {
         await pool.setupRevision()
       }

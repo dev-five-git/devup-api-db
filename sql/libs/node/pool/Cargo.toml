@@ -16,3 +16,4 @@ napi-derive = "2.16.13"
 model = { path = "../../../../core/model" }
 devup_node_struct = { path = "../../../../libs/node/struct" }
 devup_migrate = { path = "../../../core/devup_migrate" }
+database_strategy = { path = "../../../core/database_strategy" }

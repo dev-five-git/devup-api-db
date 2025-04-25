@@ -74,6 +74,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "async-trait"
+version = "0.1.88"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e539d3fca749fcee5236ab05e93a52867dd549cc157c8cb7f99595f3cedffdb5"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn",
+]
+
+[[package]]
 name = "atoi"
 version = "2.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -271,6 +282,41 @@ dependencies = [
 ]
 
 [[package]]
+name = "database_strategy"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "sqlx",
+]
+
+[[package]]
+name = "database_strategy_mysql"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "database_strategy",
+ "sqlx",
+]
+
+[[package]]
+name = "database_strategy_postgres"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "database_strategy",
+ "sqlx",
+]
+
+[[package]]
+name = "database_strategy_sqlite"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "database_strategy",
+ "sqlx",
+]
+
+[[package]]
 name = "der"
 version = "0.7.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -336,6 +382,7 @@ dependencies = [
 name = "devup_database"
 version = "0.1.0"
 dependencies = [
+ "database_strategy",
  "devup_database_diff",
  "devup_migrate",
  "model",
@@ -366,6 +413,7 @@ dependencies = [
 name = "devup_node_sql_mysql"
 version = "0.0.0"
 dependencies = [
+ "database_strategy_mysql",
  "devup_node_sql_pool",
  "napi",
  "napi-build",
@@ -377,6 +425,7 @@ dependencies = [
 name = "devup_node_sql_pool"
 version = "0.0.1"
 dependencies = [
+ "database_strategy",
  "devup_database",
  "devup_migrate",
  "devup_node_struct",
@@ -392,6 +441,7 @@ dependencies = [
 name = "devup_node_sql_postgres"
 version = "0.0.0"
 dependencies = [
+ "database_strategy_postgres",
  "devup_node_sql_pool",
  "napi",
  "napi-build",
@@ -403,6 +453,7 @@ dependencies = [
 name = "devup_node_sql_sqlite"
 version = "0.0.0"
 dependencies = [
+ "database_strategy_sqlite",
  "devup_node_sql_pool",
  "napi",
  "napi-build",

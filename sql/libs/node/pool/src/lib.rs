@@ -1,5 +1,6 @@
 mod migrate;
 mod object;
+use database_strategy::DatabaseStrategy;
 use devup_database::{DevupSqlPool, DevupSqlPoolOptions};
 use napi::bindgen_prelude::*;
 use object::create_object_from_row;
@@ -56,9 +57,13 @@ impl DevupNodeSqlTransaction {
 
 #[napi]
 impl DevupNodeSqlPool {
-    pub fn new(options: DevupNodeSqlPoolOptions) -> Self {
+    pub fn new(
+        options: DevupNodeSqlPoolOptions,
+        database_strategy: Box<dyn DatabaseStrategy>,
+    ) -> Self {
         Self {
             inner: DevupSqlPool::new(DevupSqlPoolOptions {
+                database_strategy,
                 max_connections: options.max_connections,
                 min_connections: options.min_connections,
                 max_lifetime: options.max_lifetime,
@@ -243,6 +248,14 @@ impl DevupNodeSqlPool {
     pub async fn migrate(&self, target_revision: i32) -> Result<()> {
         self.inner
             .migrate(target_revision)
+            .await
+            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))
+    }
+
+    #[napi]
+    pub async fn has_revision(&self) -> Result<bool> {
+        self.inner
+            .has_revision()
             .await
             .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))
     }

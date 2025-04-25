@@ -1,3 +1,4 @@
+use database_strategy::DatabaseStrategy;
 use devup_migrate::generate_revision_sql::GenerateRevisionActionSqlResult;
 use devup_migrate::get_all_revisions;
 use devup_migrate::revision::DevupSqlRevision;
@@ -25,6 +26,7 @@ pub struct DevupSqlPoolOptions {
     pub max_lifetime: Option<u32>,
     pub idle_timeout: Option<u32>,
     pub url: String,
+    pub database_strategy: Box<dyn DatabaseStrategy>,
 }
 
 impl DevupSqlPool {
@@ -153,6 +155,15 @@ impl DevupSqlPool {
         }
         self.commit(tx).await?;
         Ok(())
+    }
+
+    /// check to exists devup_revisions table
+    pub async fn has_revision(&self) -> Result<bool, Error> {
+        let result = self
+            .options
+            .database_strategy
+            .has_revision(self.pool.as_ref().unwrap());
+        result.await
     }
 
     pub fn get_pool(&self) -> Option<&Pool<Any>> {

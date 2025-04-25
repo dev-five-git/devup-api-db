@@ -310,8 +310,10 @@ if (!nativeBinding) {
   throw new Error(`Failed to load native binding`)
 }
 
-const { DevupNodeSqlPool, DevupNodeSqlTransaction, createSqliteConnection } = nativeBinding
+const { DevupModelColumnType, Func, DevupNodeSqlPool, DevupNodeSqlTransaction, createSqliteConnection } = nativeBinding
 
+module.exports.DevupModelColumnType = DevupModelColumnType
+module.exports.Func = Func
 module.exports.DevupNodeSqlPool = DevupNodeSqlPool
 module.exports.DevupNodeSqlTransaction = DevupNodeSqlTransaction
 module.exports.createSqliteConnection = createSqliteConnection

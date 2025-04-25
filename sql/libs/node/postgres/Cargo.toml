@@ -9,8 +9,13 @@ crate-type = ["cdylib"]
 [dependencies]
 # Default enable napi4 feature, see https://nodejs.org/api/n-api.html#node-api-version-matrix
 devup_node_sql_pool = { path = "../pool" }
-napi = { version = "2.16.17", default-features = false, features = ["napi4", "tokio_rt"] }
+napi = { version = "2.16.17", default-features = false, features = [
+    "napi4",
+    "tokio_rt",
+] }
 napi-derive = "2.16.13"
 sqlx = { version = "0.8.5", features = ["postgres"] }
+database_strategy_postgres = { path = "../../../core/database_strategy_postgres" }
+
 [build-dependencies]
 napi-build = "2.1.6"

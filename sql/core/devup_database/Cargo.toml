@@ -8,3 +8,4 @@ sqlx = { version = "0.8" }
 devup_database_diff = { path = "../devup_database_diff" }
 devup_migrate = { path = "../devup_migrate" }
 model = { path = "../../../core/model" }
+database_strategy = { path = "../database_strategy" }
