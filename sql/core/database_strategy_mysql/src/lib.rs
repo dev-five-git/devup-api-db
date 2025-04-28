@@ -1,10 +1,9 @@
 use async_trait::async_trait;
 use database_strategy::DatabaseStrategy;
-use sqlx::Any;
-use sqlx::Error;
-use sqlx::Executor;
-use sqlx::Pool;
-use sqlx::Row;
+use database_strategy::QueryParams;
+use model::column::DevupModelColumn;
+use model::column::DevupModelColumnType;
+use sqlx::{Any, Error, Executor, Pool, Row, Transaction};
 
 pub struct MysqlDatabaseStrategy;
 
@@ -13,9 +12,64 @@ impl DatabaseStrategy for MysqlDatabaseStrategy {
     /// check to exists devup_revisions table
     async fn has_revision(&self, pool: &Pool<Any>) -> Result<bool, Error> {
         let query: sqlx::query::Query<'_, Any, sqlx::any::AnyArguments<'_>> = sqlx::query(
-            "SELECT COUNT(*) as count FROM information_schema.tables WHERE table_name = 'devup_revisions'",
+            "SELECT COUNT(*) as count FROM information_schema.tables WHERE table_name = 'devup_revision'",
         );
         let result = pool.fetch_one(query).await?;
         Ok(result.try_get::<i32, usize>(0).unwrap_or(0) > 0)
+    }
+
+    async fn setup_revision(&self, tx: &mut Transaction<'_, Any>) -> Result<(), Error> {
+        tx.execute(sqlx::query("CREATE TABLE devup_revision (version INT NOT NULL PRIMARY KEY, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)")).await?;
+        Ok(())
+    }
+
+    fn convert_sql_column_type(&self, column: &DevupModelColumn) -> String {
+        match &column.r#type {
+            DevupModelColumnType::String(length) => format!("VARCHAR({})", length),
+            DevupModelColumnType::Integer => "INTEGER".to_string(),
+            DevupModelColumnType::Float => "FLOAT".to_string(),
+            DevupModelColumnType::Boolean => "BOOLEAN".to_string(),
+            DevupModelColumnType::Text => "TEXT".to_string(),
+            DevupModelColumnType::SmallInteger => "SMALLINT".to_string(),
+            DevupModelColumnType::BigInteger => "BIGINT".to_string(),
+            DevupModelColumnType::Number => "DECIMAL".to_string(),
+            DevupModelColumnType::Date => "DATE".to_string(),
+            DevupModelColumnType::Time { timezone } => {
+                format!("TIME{}", if *timezone { " WITH TIME ZONE" } else { "" })
+            }
+            DevupModelColumnType::DateTime { timezone } => {
+                format!("DATETIME{}", if *timezone { " WITH TIME ZONE" } else { "" })
+            }
+            DevupModelColumnType::Binary => "BLOB".to_string(),
+            DevupModelColumnType::Enum(hash_set) => {
+                format!(
+                    "ENUM({})",
+                    hash_set
+                        .iter()
+                        .map(|s| format!("'{}'", s))
+                        .collect::<Vec<String>>()
+                        .join(", ")
+                )
+            }
+            DevupModelColumnType::Any => "JSON".to_string(),
+            DevupModelColumnType::Array(_) => "JSON".to_string(),
+            DevupModelColumnType::Tuple(_) => "JSON".to_string(),
+            DevupModelColumnType::Object(_) => "JSON".to_string(),
+            DevupModelColumnType::Schema(_) => "JSON".to_string(),
+        }
+    }
+
+    fn get_query_params(&self) -> QueryParams {
+        QueryParams::QuestionMark
+    }
+
+    fn get_auto_increment_sql(&self) -> Option<String> {
+        Some("AUTO_INCREMENT".to_string())
+    }
+
+    fn get_default_function_sql(&self, default: &str) -> String {
+        match default {
+            _ => default.to_string(),
+        }
     }
 }

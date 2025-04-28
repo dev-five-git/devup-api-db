@@ -85,8 +85,12 @@ impl DevupNodeSqlPool {
         self.inner.get_pool()
     }
 
-    pub async fn close_pool(&mut self) {
-        self.inner.close_pool().await;
+    pub async fn close_pool(&mut self) -> Result<()> {
+        self.inner
+            .close_pool()
+            .await
+            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))?;
+        Ok(())
     }
     #[napi]
     pub async fn execute(
@@ -284,5 +288,13 @@ impl DevupNodeSqlPool {
                     })
                     .collect()
             })
+    }
+
+    #[napi]
+    pub async fn setup_revision(&self) -> Result<()> {
+        self.inner
+            .setup_revision()
+            .await
+            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))
     }
 }

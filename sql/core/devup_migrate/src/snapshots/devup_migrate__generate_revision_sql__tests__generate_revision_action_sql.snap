@@ -1,0 +1,12 @@
+---
+source: sql/core/devup_migrate/src/generate_revision_sql.rs
+expression: "generate_revision_action_sql(&revision_action,\n&(Box::new(MysqlDatabaseStrategy) as Box<dyn DatabaseStrategy>))"
+---
+GenerateRevisionActionSqlResult {
+    result: [
+        GenerateRevisionActionSqlWithParams {
+            sql: "CREATE TABLE user (id INTEGER NOT NULL AUTO_INCREMENT, username VARCHAR(255) NOT NULL, PRIMARY KEY (id))",
+            params: [],
+        },
+    ],
+}

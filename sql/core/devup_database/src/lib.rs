@@ -1,4 +1,4 @@
-use database_strategy::DatabaseStrategy;
+use database_strategy::{DatabaseStrategy, QueryParams};
 use devup_migrate::generate_revision_sql::GenerateRevisionActionSqlResult;
 use devup_migrate::get_all_revisions;
 use devup_migrate::revision::DevupSqlRevision;
@@ -60,9 +60,13 @@ impl DevupSqlPool {
     pub async fn get_current_revision(&self) -> Result<i32, Error> {
         if let Some(pool) = &self.pool {
             let revision = pool
-                .fetch_one("SELECT MAX(version) as version FROM devup_revisions")
+                .fetch_one("SELECT MAX(version) as version FROM devup_revision")
                 .await?;
-            Ok(revision.try_get::<i32, usize>(0).unwrap())
+            if let Some(revision) = revision.try_get::<Option<i32>, usize>(0)? {
+                Ok(revision)
+            } else {
+                Ok(0)
+            }
         } else {
             Err(Error::PoolClosed)
         }
@@ -70,21 +74,18 @@ impl DevupSqlPool {
 
     pub async fn create_revision(&self) -> Result<i32, Box<dyn std::error::Error>> {
         let revisions = get_all_revisions(None).await?;
-        if revisions.is_empty() {
-            return Err("No revisions found".into());
-        }
 
         let old_models = generate_models_from_revisions(&revisions);
-        let revision = revisions.last().unwrap();
-        let models: Vec<DevupModel> = get_all_models()
+        let models: Vec<DevupModel> = get_all_models()?
             .iter()
             .map(|m| m.as_ref().clone())
             .collect();
-        let revisions = diff_models(&old_models, &models);
-        if revisions.is_empty() {
+
+        let diff_version = diff_models(&old_models, &models);
+        if diff_version.is_empty() {
             return Err("No changes to apply".into());
         }
-        Ok(revision.version)
+        Ok(revisions.last().map_or(0, |r| r.version) + 1)
     }
 
     pub async fn get_revision_sql(
@@ -96,17 +97,73 @@ impl DevupSqlPool {
         if let Some(revision) = revisions.iter().find(|r| r.version == revision) {
             let mut result = Vec::new();
             for action in if is_up { &revision.up } else { &revision.down } {
-                let sql = generate_revision_action_sql(action);
+                let sql = generate_revision_action_sql(action, &self.options.database_strategy);
                 result.push(sql);
             }
             Ok(result)
         } else {
-            Err("Revision not found".into())
+            if is_up && revisions.len() as i32 + 1 == revision {
+                let old_models = generate_models_from_revisions(&revisions);
+                let models: Vec<DevupModel> = get_all_models()?
+                    .iter()
+                    .map(|m| m.as_ref().clone())
+                    .collect();
+
+                let diff_version = diff_models(&old_models, &models);
+                let mut result = Vec::new();
+                for action in diff_version {
+                    let sql =
+                        generate_revision_action_sql(&action, &self.options.database_strategy);
+                    result.push(sql);
+                }
+                Ok(result)
+            } else {
+                Err("Revision not found".into())
+            }
         }
     }
 
     pub async fn migrate(&self, target_revision: i32) -> Result<(), Box<dyn std::error::Error>> {
         let revisions = get_all_revisions(None).await?;
+
+        if target_revision == 1 && revisions.is_empty() {
+            let old_models = generate_models_from_revisions(&revisions);
+            let models: Vec<DevupModel> = get_all_models()?
+                .iter()
+                .map(|m| m.as_ref().clone())
+                .collect();
+            let diff_version = diff_models(&old_models, &models);
+            let mut tx = self.begin().await?;
+            for action in diff_version {
+                let sql = generate_revision_action_sql(&action, &self.options.database_strategy);
+                for action in sql.result {
+                    let mut query = query(&action.sql);
+                    for param in action.params {
+                        query = query.bind(param);
+                    }
+                    query.execute(&mut *tx).await?;
+                }
+            }
+
+            // add revision
+            query(&format!(
+                "INSERT INTO devup_revision (version, created_at) VALUES ({}, {})",
+                match self.options.database_strategy.get_query_params() {
+                    QueryParams::Number => "$1",
+                    QueryParams::QuestionMark => "?",
+                },
+                self.options
+                    .database_strategy
+                    .get_default_function_sql("now()"),
+            ))
+            .bind(target_revision)
+            .execute(&mut *tx)
+            .await?;
+
+            self.commit(tx).await?;
+            return Ok(());
+        }
+
         if revisions.is_empty() {
             return Err("No revisions found".into());
         }
@@ -143,7 +200,7 @@ impl DevupSqlPool {
             } else {
                 &revision.down
             } {
-                let result = generate_revision_action_sql(action);
+                let result = generate_revision_action_sql(action, &self.options.database_strategy);
                 for action in result.result {
                     let mut query = query(&action.sql);
                     for param in action.params {
@@ -153,29 +210,63 @@ impl DevupSqlPool {
                 }
             }
         }
+        // add revision
+        query(&format!(
+            "INSERT INTO devup_revision (version, created_at) VALUES ({}, {})",
+            match self.options.database_strategy.get_query_params() {
+                QueryParams::Number => "$1",
+                QueryParams::QuestionMark => "?",
+            },
+            self.options
+                .database_strategy
+                .get_default_function_sql("now()"),
+        ))
+        .bind(target_revision)
+        .execute(&mut *tx)
+        .await?;
         self.commit(tx).await?;
         Ok(())
     }
 
     /// check to exists devup_revisions table
     pub async fn has_revision(&self) -> Result<bool, Error> {
-        let result = self
-            .options
+        if let Some(pool) = &self.pool {
+            let result = self.options.database_strategy.has_revision(pool);
+            result.await
+        } else {
+            Err(Error::PoolClosed)
+        }
+    }
+
+    pub async fn setup_revision(&self) -> Result<(), Box<dyn std::error::Error>> {
+        let mut tx = self.begin().await?;
+        self.options
             .database_strategy
-            .has_revision(self.pool.as_ref().unwrap());
-        result.await
+            .setup_revision(&mut tx)
+            .await?;
+        self.commit(tx).await?;
+        Ok(())
     }
 
     pub fn get_pool(&self) -> Option<&Pool<Any>> {
         self.pool.as_ref()
     }
 
-    pub async fn close_pool(&mut self) {
-        self.pool.take().unwrap().close().await;
+    pub async fn close_pool(&mut self) -> Result<(), Error> {
+        if let Some(pool) = self.pool.take() {
+            pool.close().await;
+            Ok(())
+        } else {
+            Err(Error::PoolClosed)
+        }
     }
 
     pub async fn begin(&self) -> Result<Transaction<'static, Any>, Error> {
-        self.pool.as_ref().unwrap().begin().await
+        if let Some(pool) = self.pool.as_ref() {
+            pool.begin().await
+        } else {
+            Err(Error::PoolClosed)
+        }
     }
 
     pub async fn commit(&self, tx: Transaction<'_, Any>) -> Result<(), Error> {

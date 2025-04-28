@@ -36,14 +36,53 @@ pub struct JsDevupModelColumnOptions {
 /// Column decorator
 #[napi(js_name = "Column")]
 pub fn column(env: Env, options: Option<JsDevupModelColumnOptions>) -> Result<JsFunction> {
+  let default_value = match &options
+    .as_ref()
+    .unwrap_or(&JsDevupModelColumnOptions::default())
+    .default
+  {
+    Some(default) => get_default(&env, default)?,
+    None => None,
+  };
+
   env.create_function_from_closure("column", move |ctx| {
     let global = ctx.env.get_global()?;
     let reflect: JsObject = global.get_named_property("Reflect")?;
     let define_metadata: JsFunction = reflect.get_named_property("defineMetadata")?;
     let get_metadata: JsFunction = reflect.get_named_property("getMetadata")?;
     let first: JsObject = ctx.get(0)?;
+
     let constructor: JsFunction = first.get_named_property("constructor")?;
     let constructor = constructor.into_unknown();
+
+    let default_name = ctx.get::<JsString>(1)?.into_utf8()?.as_str()?.to_string();
+    // metadata type
+    let ty = get_metadata.call(
+      None,
+      &[
+        &ctx.env.create_string("design:type")?.into_unknown(),
+        &first.into_unknown(),
+        &ctx.env.create_string(&default_name)?.into_unknown(),
+      ],
+    )?;
+    let column_type = type_metadata_to_column_type(ty)?;
+
+    let column = match &options {
+      Some(options) => column_options_to_column(
+        &env,
+        options,
+        default_name,
+        column_type,
+        default_value.clone(),
+      )?,
+      None => column_options_to_column(
+        &env,
+        &JsDevupModelColumnOptions::default(),
+        default_name,
+        column_type,
+        default_value.clone(),
+      )?,
+    };
 
     let mut fields = get_metadata.call(
       None,
@@ -52,20 +91,10 @@ pub fn column(env: Env, options: Option<JsDevupModelColumnOptions>) -> Result<Js
         &constructor,
       ],
     )?;
-
     if !fields.is_array()? {
       fields = ctx.env.create_array(0)?.coerce_to_object()?.into_unknown()
     }
-
     let mut array = Array::from_unknown(fields)?;
-
-    let default_name = ctx.get::<JsString>(1)?.into_utf8()?.as_str()?.to_string();
-
-    let column = match &options {
-      Some(options) => column_options_to_column(&env, options, default_name)?,
-      None => column_options_to_column(&env, &JsDevupModelColumnOptions::default(), default_name)?,
-    };
-
     array.insert(ctx.env.to_js_value(&DevupModelFieldType::Column(column))?)?;
 
     define_metadata.call(
@@ -81,21 +110,32 @@ pub fn column(env: Env, options: Option<JsDevupModelColumnOptions>) -> Result<Js
   })
 }
 
+fn type_metadata_to_column_type(value: JsUnknown) -> Result<Option<JsDevupModelColumnType>> {
+  let type_function: JsString = value.coerce_to_object()?.get_named_property("name")?;
+  match type_function.into_utf8()?.as_str()? {
+    "String" => Ok(Some(JsDevupModelColumnType::String)),
+    "Number" => Ok(Some(JsDevupModelColumnType::Integer)),
+    "Boolean" => Ok(Some(JsDevupModelColumnType::Boolean)),
+    "Date" => Ok(Some(JsDevupModelColumnType::Date)),
+    "Object" => Ok(Some(JsDevupModelColumnType::Any)),
+    _ => Ok(None),
+  }
+}
+
 fn column_options_to_column(
   env: &Env,
   options: &JsDevupModelColumnOptions,
   default_name: String,
+  ty: Option<JsDevupModelColumnType>,
+  default_value: Option<DevupModelColumnDefault>,
 ) -> Result<DevupModelColumn> {
   Ok(DevupModelColumn {
     name: options.name.clone().unwrap_or(default_name),
     r#type: options
       .r#type
-      .unwrap_or(JsDevupModelColumnType::String)
+      .unwrap_or(ty.unwrap_or(JsDevupModelColumnType::String))
       .into(),
-    default: match &options.default {
-      Some(default) => get_default(env, default)?,
-      None => None,
-    },
+    default: default_value,
     nullable: options.nullable.unwrap_or(false),
     primary_key: options.primary_key.unwrap_or(false),
     auto_increment: options.auto_increment.unwrap_or(false),
@@ -122,8 +162,8 @@ fn get_default(env: &Env, value: &JsUnknown) -> Result<Option<DevupModelColumnDe
     let default: String = env.from_js_value(value)?;
     Ok(Some(DevupModelColumnDefault::ServerDefault(default)))
   } else if ty == ValueType::Function {
-    let default: String = env.from_js_value(value)?;
-    Ok(Some(DevupModelColumnDefault::Default(default)))
+    // local default
+    Ok(None)
   } else if ty == ValueType::Object {
     let default: JsFunc = env.from_js_value(value)?;
     Ok(Some(DevupModelColumnDefault::Func(default.value)))

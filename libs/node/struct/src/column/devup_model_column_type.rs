@@ -3,6 +3,7 @@ use napi_derive::napi;
 use std::collections::HashSet;
 
 /// DevupModelColumnType
+#[derive(Debug)]
 #[napi(js_name = "DevupModelColumnType", string_enum)]
 pub enum JsDevupModelColumnType {
     String,

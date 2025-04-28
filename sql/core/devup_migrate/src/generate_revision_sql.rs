@@ -1,42 +1,85 @@
+use database_strategy::{DatabaseStrategy, QueryParams};
+use model::column::DevupModelColumnDefault;
+
 use crate::revision::DevupSqlRevisionAction;
 
+#[derive(Debug)]
 pub struct GenerateRevisionActionSqlWithParams {
     pub sql: String,
     pub params: Vec<String>,
 }
 
+#[derive(Debug)]
 pub struct GenerateRevisionActionSqlResult {
     pub result: Vec<GenerateRevisionActionSqlWithParams>,
 }
 
 pub fn generate_revision_action_sql(
     revision_action: &DevupSqlRevisionAction,
+    strategy: &Box<dyn DatabaseStrategy>,
 ) -> GenerateRevisionActionSqlResult {
     let mut result = Vec::new();
 
     match revision_action {
         DevupSqlRevisionAction::CreateTable { table, columns } => {
-            let mut sql = String::new();
-            let mut params = Vec::new();
-            sql = "CREATE TABLE ?".to_string();
-            params.push(table.clone());
+            let mut sql = format!("CREATE TABLE {} (", to_snake_case(table));
+
+            let mut primary_keys = vec![];
             for column in columns {
-                params.push(column.name.clone());
+                let column_name = to_snake_case(&column.name);
+
+                sql += &format!(
+                    "{} {} {}",
+                    column_name,
+                    strategy.convert_sql_column_type(column),
+                    match column.nullable {
+                        true => "NULL",
+                        false => "NOT NULL",
+                    },
+                );
+                if column.auto_increment {
+                    if let Some(auto_increment_sql) = strategy.get_auto_increment_sql() {
+                        sql += &format!(" {}", auto_increment_sql);
+                    }
+                }
+                if column.primary_key {
+                    primary_keys.push(column_name);
+                }
+
+                if let Some(default) = &column.default {
+                    match default {
+                        DevupModelColumnDefault::ServerDefault(value) => {
+                            sql += &format!(" DEFAULT `{}`", value);
+                        }
+                        DevupModelColumnDefault::Func(value) => {
+                            sql +=
+                                &format!(" DEFAULT {}", strategy.get_default_function_sql(value));
+                        }
+                        _ => {}
+                    }
+                }
+
+                sql += ", ";
             }
-            result.push(GenerateRevisionActionSqlWithParams { sql, params });
+            if !primary_keys.is_empty() {
+                sql += &format!("PRIMARY KEY ({})", primary_keys.join(","));
+            }
+            sql += ")";
+            result.push(GenerateRevisionActionSqlWithParams {
+                sql,
+                params: vec![],
+            });
         }
         DevupSqlRevisionAction::DropTable { table } => {
-            let mut sql = String::new();
+            let sql = "DROP TABLE ?".to_string();
             let mut params = Vec::new();
-            sql = "DROP TABLE ?".to_string();
             params.push(table.clone());
             result.push(GenerateRevisionActionSqlWithParams { sql, params });
         }
 
         DevupSqlRevisionAction::AddColumn { table, column } => {
-            let mut sql = String::new();
+            let mut sql = "ALTER TABLE ? ADD COLUMN ?".to_string();
             let mut params = Vec::new();
-            sql = "ALTER TABLE ? ADD COLUMN ?".to_string();
             params.push(table.clone());
             params.push(column.name.clone());
             result.push(GenerateRevisionActionSqlWithParams { sql, params });
@@ -180,4 +223,67 @@ pub fn generate_revision_action_sql(
         }
     }
     GenerateRevisionActionSqlResult { result }
+}
+
+fn to_snake_case(s: &str) -> String {
+    let mut result = String::new();
+    for (i, c) in s.chars().enumerate() {
+        if c.is_uppercase() {
+            if i > 0 {
+                result.push('_');
+            }
+            result.push(c.to_ascii_lowercase());
+        } else {
+            result.push(c);
+        }
+    }
+    result
+}
+#[cfg(test)]
+mod tests {
+    use database_strategy_mysql::MysqlDatabaseStrategy;
+    use model::column::DevupModelColumn;
+    use model::column::DevupModelColumnType;
+
+    use super::*;
+    use crate::revision::DevupSqlRevisionAction;
+
+    #[test]
+    fn test_generate_revision_action_sql() {
+        let revision_action = DevupSqlRevisionAction::CreateTable {
+            table: "User".to_string(),
+            columns: vec![
+                DevupModelColumn {
+                    name: "id".to_string(),
+                    r#type: DevupModelColumnType::Integer,
+                    nullable: false,
+                    primary_key: true,
+                    auto_increment: true,
+                    comment: None,
+                    default: None,
+                    dto: None,
+                    foreign_key: None,
+                    index: None,
+                    unique: None,
+                },
+                DevupModelColumn {
+                    name: "username".to_string(),
+                    r#type: DevupModelColumnType::String(255),
+                    nullable: false,
+                    primary_key: false,
+                    auto_increment: false,
+                    comment: None,
+                    default: None,
+                    dto: None,
+                    foreign_key: None,
+                    index: None,
+                    unique: None,
+                },
+            ],
+        };
+        insta::assert_debug_snapshot!(generate_revision_action_sql(
+            &revision_action,
+            &(Box::new(MysqlDatabaseStrategy) as Box<dyn DatabaseStrategy>)
+        ));
+    }
 }

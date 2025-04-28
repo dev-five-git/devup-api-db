@@ -15,5 +15,5 @@ api = { path = "../../../core/api" }
 utils = { path = "../../../core/utils" }
 model = { path = "../../../core/model" }
 schema = { path = "../../../core/schema" }
-pyo3-stub-gen = "0.7.0"
+pyo3-stub-gen = "0.8.1"
 pathdiff = "0.2.3"

@@ -10,6 +10,9 @@ pub async fn get_all_revisions(
     path: Option<&str>,
 ) -> Result<Vec<DevupSqlRevision>, Box<dyn Error>> {
     let path = path.unwrap_or("revisions");
+    if !tokio::fs::try_exists(path).await? {
+        return Ok(Vec::new());
+    }
     let mut files = tokio::fs::read_dir(path).await?;
     let mut revisions = Vec::new();
 

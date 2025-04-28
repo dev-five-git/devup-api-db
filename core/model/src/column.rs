@@ -1,9 +1,10 @@
 use api_option::DtoType;
+use bincode::{Decode, Encode};
 use schema::{DevupSchema, field::DevupSchemaField};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
-#[derive(Debug, Serialize, Deserialize, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Serialize, Deserialize, Clone, Default, PartialEq, Eq, Encode, Decode)]
 pub enum DevupModelColumnType {
     String(u32),
     Text,
@@ -32,36 +33,36 @@ pub enum DevupModelColumnType {
     Schema(DevupSchema),
 }
 
-#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq, Encode, Decode)]
 pub enum DevupModelColumnUnique {
     True,
     Key(String),
 }
-#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq, Encode, Decode)]
 pub enum DevupModelColumnIndex {
     True,
     Key(String),
 }
-#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq, Encode, Decode)]
 pub enum DevupModelColumnDefault {
     Default(String),
     ServerDefault(String),
     Func(String),
 }
 
-#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq, Encode, Decode)]
 pub enum DevupModelColumnDtoOptionType {
     All,
     Each(Vec<DtoType>),
 }
 
-#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq, Encode, Decode)]
 pub struct DevupModelColumnDtoOption {
     pub pick: Option<DevupModelColumnDtoOptionType>,
     pub omit: Option<DevupModelColumnDtoOptionType>,
 }
 
-#[derive(Debug, Serialize, Deserialize, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Serialize, Deserialize, Clone, Default, PartialEq, Eq, Encode, Decode)]
 pub struct DevupModelColumn {
     pub name: String,
     pub r#type: DevupModelColumnType,
@@ -79,14 +80,14 @@ pub struct DevupModelColumn {
     pub dto: Option<DevupModelColumnDtoOption>,
 }
 
-#[derive(Debug, Serialize, Deserialize, Clone, Default)]
+#[derive(Debug, Serialize, Deserialize, Clone, Default, Encode, Decode)]
 pub struct DevupModelRelation {
     pub name: String,
     pub field: Option<String>,
     pub dto: Option<DevupModelColumnDtoOption>,
 }
 
-#[derive(Debug, Serialize, Deserialize, Clone)]
+#[derive(Debug, Serialize, Deserialize, Clone, Encode, Decode)]
 pub enum DevupModelFieldType {
     Column(DevupModelColumn),
     Relation(DevupModelRelation),

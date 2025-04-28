@@ -1,7 +1,6 @@
 mod py_utils;
 use pyo3_stub_gen::{
-    define_stub_info_gatherer, derive::gen_stub_pyclass,
-    derive::gen_stub_pyfunction,
+    define_stub_info_gatherer, derive::gen_stub_pyclass, derive::gen_stub_pyfunction,
 };
 use std::sync::Mutex;
 
@@ -103,7 +102,6 @@ struct Schema(DevupSchema);
 #[pymethods]
 impl Schema {
     fn __init_subclass__(&self, cls: &Bound<'_, PyType>) -> PyResult<()> {
-        println!("Schema created");
         Ok(())
     }
 }

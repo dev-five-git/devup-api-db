@@ -1,6 +1,12 @@
 import 'reflect-metadata'
 
-import { Column, DevupModel, Func, Model } from '@devup-api/model'
+import {
+  Column,
+  DevupModel,
+  DevupModelColumnType,
+  Func,
+  Model,
+} from '@devup-api/model'
 import { createSqliteConnection } from '@devup-sql/sqlite'
 describe('sqlite', async () => {
   const pool = await createSqliteConnection({
@@ -56,6 +62,7 @@ describe('sqlite', async () => {
           // local default
           default: () => 'Hello',
           nullable: true,
+          type: DevupModelColumnType.Text,
         })
         tag?: string
 
@@ -78,8 +85,8 @@ describe('sqlite', async () => {
       const revisionSql = await pool.getRevisionSql(nextRevision, true)
       expect(revisionSql).toEqual([
         {
-          sql: `CREATE TABLE "User" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "username" TEXT, "tag" TEXT, "createdAt" TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP))`,
-          revision: 1,
+          sql: `CREATE TABLE user (id INTEGER NOT NULL, username VARCHAR(255) NOT NULL DEFAULT \`devup\`, tag TEXT NULL, created_at DATE NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (id))`,
+          params: [],
         },
       ])
       expect(await pool.getCurrentRevision()).toBe(0)

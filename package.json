@@ -20,7 +20,7 @@
     "typescript": "^5.8.3",
     "vitest": "^3.1.2",
     "wait-on": "^8.0.3",
-    "rollup-plugin-swc": "^0.2.1"
+    "@vitejs/plugin-react-swc": "^3.9.0"
   },
   "packageManager": "pnpm@10.9.0"
 }
