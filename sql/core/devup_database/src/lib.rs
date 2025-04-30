@@ -1,12 +1,16 @@
 use database_strategy::{DatabaseStrategy, QueryParams};
+
 use devup_migrate::generate_revision_sql::GenerateRevisionActionSqlResult;
 use devup_migrate::get_all_revisions;
 use devup_migrate::revision::DevupSqlRevision;
 use devup_migrate::{
     generate::generate_models_from_revisions, generate_revision_sql::generate_revision_action_sql,
 };
+use inflections::case::to_snake_case;
 use model::{DevupModel, get_all_models};
-use sqlx::query;
+use serde_json::Value;
+use sqlx::any::AnyTransactionManager;
+use sqlx::{AnyConnection, TransactionManager, query};
 use std::time::Duration;
 
 use devup_database_diff::diff_models;
@@ -160,7 +164,7 @@ impl DevupSqlPool {
             .execute(&mut *tx)
             .await?;
 
-            self.commit(tx).await?;
+            self.commit(&mut *tx).await?;
             return Ok(());
         }
 
@@ -224,7 +228,7 @@ impl DevupSqlPool {
         .bind(target_revision)
         .execute(&mut *tx)
         .await?;
-        self.commit(tx).await?;
+        self.commit(&mut *tx).await?;
         Ok(())
     }
 
@@ -244,7 +248,7 @@ impl DevupSqlPool {
             .database_strategy
             .setup_revision(&mut tx)
             .await?;
-        self.commit(tx).await?;
+        self.commit(&mut *tx).await?;
         Ok(())
     }
 
@@ -269,11 +273,66 @@ impl DevupSqlPool {
         }
     }
 
-    pub async fn commit(&self, tx: Transaction<'_, Any>) -> Result<(), Error> {
-        tx.commit().await
+    pub async fn commit(&self, tx: &mut AnyConnection) -> Result<(), Error> {
+        AnyTransactionManager::commit(tx).await?;
+        Ok(())
     }
 
-    pub async fn rollback(&self, tx: Transaction<'_, Any>) -> Result<(), Error> {
-        tx.rollback().await
+    pub async fn rollback(&self, tx: &mut AnyConnection) -> Result<(), Error> {
+        AnyTransactionManager::rollback(tx).await?;
+        Ok(())
+    }
+
+    pub async fn save(&self, obj: &Value, tx: Option<&mut AnyConnection>) -> Result<(), Error> {
+        let table_name = obj
+            .get::<String>("__devup_name".to_string())
+            .ok_or(Error::ColumnNotFound("__devup_name".to_string()))?
+            .as_str()
+            .ok_or(Error::ColumnNotFound("__devup_name".to_string()))?;
+
+        let mut keys = Vec::new();
+        let mut values = Vec::new();
+
+        for (key, value) in obj
+            .as_object()
+            .ok_or(Error::ColumnNotFound("__devup_name".to_string()))?
+            .iter()
+        {
+            if key.starts_with("__devup_") {
+                continue;
+            }
+            if let Some(value) = value.as_str() {
+                keys.push(to_snake_case(key));
+                values.push(value);
+            }
+        }
+
+        let sql = format!(
+            "INSERT INTO {} ({}) VALUES ({})",
+            to_snake_case(table_name),
+            keys.join(", "),
+            values
+                .iter()
+                .enumerate()
+                .map(
+                    |(idx, _)| match self.options.database_strategy.get_query_params() {
+                        QueryParams::Number => format!("${}", idx + 1),
+                        QueryParams::QuestionMark => "?".to_string(),
+                    }
+                )
+                .collect::<Vec<String>>()
+                .join(", ")
+        );
+
+        let mut query = query(&sql);
+        for value in values {
+            query = query.bind(value);
+        }
+        if let Some(tx) = tx {
+            query.execute(&mut *tx).await?;
+        } else {
+            query.execute(self.pool.as_ref().unwrap()).await?;
+        }
+        Ok(())
     }
 }

@@ -76,5 +76,8 @@ export declare class DevupNodeSqlPool {
   hasRevision(): Promise<boolean>
   getRevisionSql(revision: number, isUp: boolean): Promise<Array<GenerateRevisionActionSqlWithParams>>
   setupRevision(): Promise<void>
+  commit(tx: DevupNodeSqlTransaction): Promise<void>
+  rollback(tx: DevupNodeSqlTransaction): Promise<void>
+  save(obj: any, tx?: DevupNodeSqlTransaction | undefined | null): Promise<void>
 }
 export declare class DevupNodeSqlTransaction { }

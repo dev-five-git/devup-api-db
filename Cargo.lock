@@ -428,7 +428,9 @@ dependencies = [
  "database_strategy",
  "devup_database_diff",
  "devup_migrate",
+ "inflections",
  "model",
+ "serde_json",
  "sqlx",
 ]
 
@@ -449,6 +451,7 @@ dependencies = [
  "database_strategy_mysql",
  "database_strategy_postgres",
  "database_strategy_sqlite",
+ "inflections",
  "insta",
  "model",
  "serde",
@@ -996,6 +999,12 @@ name = "indoc"
 version = "2.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f4c7245a08504955605670dbf141fceab975f15ca21570696aebe9d2e71576bd"
+
+[[package]]
+name = "inflections"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a257582fdcde896fd96463bf2d40eefea0580021c0712a0e2b028b60b47a837a"
 
 [[package]]
 name = "insta"

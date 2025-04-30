@@ -1,4 +1,5 @@
-use database_strategy::{DatabaseStrategy, QueryParams};
+use database_strategy::DatabaseStrategy;
+use inflections::case::to_snake_case;
 use model::column::DevupModelColumnDefault;
 
 use crate::revision::DevupSqlRevisionAction;
@@ -225,20 +226,6 @@ pub fn generate_revision_action_sql(
     GenerateRevisionActionSqlResult { result }
 }
 
-fn to_snake_case(s: &str) -> String {
-    let mut result = String::new();
-    for (i, c) in s.chars().enumerate() {
-        if c.is_uppercase() {
-            if i > 0 {
-                result.push('_');
-            }
-            result.push(c.to_ascii_lowercase());
-        } else {
-            result.push(c);
-        }
-    }
-    result
-}
 #[cfg(test)]
 mod tests {
     use database_strategy_mysql::MysqlDatabaseStrategy;

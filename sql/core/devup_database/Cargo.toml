@@ -4,8 +4,10 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-sqlx = { version = "0.8" }
+sqlx = { version = "0.8", features = ["any"] }
 devup_database_diff = { path = "../devup_database_diff" }
 devup_migrate = { path = "../devup_migrate" }
 model = { path = "../../../core/model" }
 database_strategy = { path = "../database_strategy" }
+serde_json = "1.0.140"
+inflections = "1.1.1"

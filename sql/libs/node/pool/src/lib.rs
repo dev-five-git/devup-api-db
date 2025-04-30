@@ -1,8 +1,10 @@
 mod migrate;
 mod object;
+
 use database_strategy::DatabaseStrategy;
 use devup_database::{DevupSqlPool, DevupSqlPoolOptions};
 use napi::bindgen_prelude::*;
+
 use object::create_object_from_row;
 use serde_json::{Map, Value};
 use sqlx::{Any, Pool, Transaction, query};
@@ -39,20 +41,6 @@ impl DevupNodeSqlTransaction {
     pub fn new(inner: Transaction<'static, Any>) -> Self {
         Self { inner }
     }
-
-    pub async fn commit(self) -> Result<()> {
-        self.inner
-            .commit()
-            .await
-            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))
-    }
-
-    pub async fn rollback(self) -> Result<()> {
-        self.inner
-            .rollback()
-            .await
-            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))
-    }
 }
 
 #[napi]
@@ -85,7 +73,7 @@ impl DevupNodeSqlPool {
         self.inner.get_pool()
     }
 
-    pub async fn close_pool(&mut self) -> Result<()> {
+    pub async fn close_pool(&mut self) -> napi::Result<()> {
         self.inner
             .close_pool()
             .await
@@ -98,7 +86,7 @@ impl DevupNodeSqlPool {
         sql: String,
         params: Option<Vec<String>>,
         tx: Option<&mut DevupNodeSqlTransaction>,
-    ) -> Result<()> {
+    ) -> napi::Result<()> {
         let mut q = query(&sql);
         if let Some(params) = params {
             for param in params {
@@ -129,7 +117,7 @@ impl DevupNodeSqlPool {
         sql: String,
         params: Option<Vec<String>>,
         tx: Option<&mut DevupNodeSqlTransaction>,
-    ) -> Result<Vec<Map<String, Value>>> {
+    ) -> napi::Result<Vec<Map<String, Value>>> {
         let mut q = query(&sql);
         if let Some(params) = params {
             for param in params {
@@ -164,7 +152,7 @@ impl DevupNodeSqlPool {
         sql: String,
         params: Option<Vec<String>>,
         tx: Option<&mut DevupNodeSqlTransaction>,
-    ) -> Result<Map<String, Value>> {
+    ) -> napi::Result<Map<String, Value>> {
         let mut q = query(&sql);
         if let Some(params) = params {
             for param in params {
@@ -195,7 +183,7 @@ impl DevupNodeSqlPool {
         sql: String,
         params: Option<Vec<String>>,
         tx: Option<&mut DevupNodeSqlTransaction>,
-    ) -> Result<Option<Map<String, Value>>> {
+    ) -> napi::Result<Option<Map<String, Value>>> {
         let mut q = query(&sql);
         if let Some(params) = params {
             for param in params {
@@ -223,7 +211,7 @@ impl DevupNodeSqlPool {
     }
 
     #[napi]
-    pub async fn begin(&self) -> Result<DevupNodeSqlTransaction> {
+    pub async fn begin(&self) -> napi::Result<DevupNodeSqlTransaction> {
         Ok(DevupNodeSqlTransaction::new(
             self.inner
                 .begin()
@@ -233,7 +221,7 @@ impl DevupNodeSqlPool {
     }
 
     #[napi]
-    pub async fn get_current_revision(&self) -> Result<i32> {
+    pub async fn get_current_revision(&self) -> napi::Result<i32> {
         self.inner
             .get_current_revision()
             .await
@@ -241,7 +229,7 @@ impl DevupNodeSqlPool {
     }
 
     #[napi]
-    pub async fn create_revision(&self) -> Result<i32> {
+    pub async fn create_revision(&self) -> napi::Result<i32> {
         self.inner
             .create_revision()
             .await
@@ -249,7 +237,7 @@ impl DevupNodeSqlPool {
     }
 
     #[napi]
-    pub async fn migrate(&self, target_revision: i32) -> Result<()> {
+    pub async fn migrate(&self, target_revision: i32) -> napi::Result<()> {
         self.inner
             .migrate(target_revision)
             .await
@@ -257,7 +245,7 @@ impl DevupNodeSqlPool {
     }
 
     #[napi]
-    pub async fn has_revision(&self) -> Result<bool> {
+    pub async fn has_revision(&self) -> napi::Result<bool> {
         self.inner
             .has_revision()
             .await
@@ -269,7 +257,7 @@ impl DevupNodeSqlPool {
         &self,
         revision: i32,
         is_up: bool,
-    ) -> Result<Vec<GenerateRevisionActionSqlWithParams>> {
+    ) -> napi::Result<Vec<GenerateRevisionActionSqlWithParams>> {
         self.inner
             .get_revision_sql(revision, is_up)
             .await
@@ -291,10 +279,39 @@ impl DevupNodeSqlPool {
     }
 
     #[napi]
-    pub async fn setup_revision(&self) -> Result<()> {
+    pub async fn setup_revision(&self) -> napi::Result<()> {
         self.inner
             .setup_revision()
             .await
             .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))
+    }
+
+    #[napi]
+    pub async unsafe fn commit(&self, tx: &mut DevupNodeSqlTransaction) -> napi::Result<()> {
+        self.inner
+            .commit(&mut *tx.inner)
+            .await
+            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))
+    }
+
+    #[napi]
+    pub async unsafe fn rollback(&self, tx: &mut DevupNodeSqlTransaction) -> napi::Result<()> {
+        self.inner
+            .rollback(&mut *tx.inner)
+            .await
+            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))
+    }
+
+    #[napi]
+    pub async unsafe fn save(
+        &self,
+        obj: Value,
+        tx: Option<&mut DevupNodeSqlTransaction>,
+    ) -> napi::Result<()> {
+        self.inner
+            .save(&obj, tx.map(|tx| &mut *tx.inner))
+            .await
+            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))?;
+        Ok(())
     }
 }

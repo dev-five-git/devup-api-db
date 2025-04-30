@@ -1,5 +1,7 @@
 import 'reflect-metadata'
 
+import { existsSync, unlinkSync, writeFileSync } from 'node:fs'
+
 import {
   Column,
   DevupModel,
@@ -8,9 +10,13 @@ import {
   Model,
 } from '@devup-api/model'
 import { createSqliteConnection } from '@devup-sql/sqlite'
-describe('sqlite', async () => {
+describe.sequential('sqlite', async () => {
+  if (existsSync('./test.db')) {
+    unlinkSync('./test.db')
+  }
+  writeFileSync('./test.db', '')
   const pool = await createSqliteConnection({
-    url: 'sqlite::memory:',
+    url: 'sqlite:./test.db',
   })
   it.each([
     ['SELECT 1 as value', { value: 1 }],
@@ -74,6 +80,7 @@ describe('sqlite', async () => {
 
       const hasRevision = await pool.hasRevision()
       expect(hasRevision).toBe(false)
+      console.log('hasRevision', hasRevision)
       if (!hasRevision) {
         await pool.setupRevision()
       }
@@ -101,10 +108,36 @@ describe('sqlite', async () => {
         tag: '',
       })
 
-      user.username = 'devup'
-      await user.save()
+      await pool.save(user)
+      expect(await pool.fetchAll('SELECT COUNT(*) as count FROM user')).toEqual(
+        [
+          {
+            count: 1,
+          },
+        ],
+      )
+      const ac = await pool.begin()
+      await pool.save(user, ac)
 
-      const user2 = new User()
+      expect(await pool.fetchAll('SELECT COUNT(*) as count FROM user')).toEqual(
+        [
+          {
+            count: 1,
+          },
+        ],
+      )
+      await pool.commit(ac)
+
+      expect(await pool.fetchAll('SELECT COUNT(*) as count FROM user')).toEqual(
+        [
+          {
+            count: 2,
+          },
+        ],
+      )
+      // await user.save()
+
+      // const user2 = new User()
 
       // const user = await User.findById(1)
       // expect(user?.username).toEqual('devup')
