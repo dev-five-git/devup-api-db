@@ -1,11 +1,10 @@
 mod migrate;
-mod object;
 
 use database_strategy::DatabaseStrategy;
 use devup_database::{DevupSqlPool, DevupSqlPoolOptions};
+use devup_sql_json::any_row::AnyRowJson;
 use napi::bindgen_prelude::*;
 
-use object::create_object_from_row;
 use serde_json::{Map, Value};
 use sqlx::{Any, Pool, Transaction, query};
 
@@ -141,7 +140,7 @@ impl DevupNodeSqlPool {
 
         let mut result = Vec::new();
         for row in rows {
-            result.push(create_object_from_row(&row));
+            result.push(AnyRowJson::from(row).0);
         }
         Ok(result)
     }
@@ -160,8 +159,8 @@ impl DevupNodeSqlPool {
             }
         }
 
-        Ok(create_object_from_row(
-            &match tx {
+        Ok(AnyRowJson::from(
+            match tx {
                 Some(tx) => q.fetch_one(&mut *tx.inner).await,
                 None => match self.get_pool() {
                     Some(pool) => q.fetch_one(pool).await,
@@ -174,7 +173,8 @@ impl DevupNodeSqlPool {
                 },
             }
             .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))?,
-        ))
+        )
+        .0)
     }
 
     #[napi]
@@ -205,7 +205,7 @@ impl DevupNodeSqlPool {
         }
         .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))?
         {
-            Some(row) => Ok(Some(create_object_from_row(&row))),
+            Some(row) => Ok(Some(AnyRowJson::from(row).0)),
             None => Ok(None),
         }
     }
@@ -305,11 +305,11 @@ impl DevupNodeSqlPool {
     #[napi]
     pub async unsafe fn save(
         &self,
-        obj: Value,
+        mut obj: Value,
         tx: Option<&mut DevupNodeSqlTransaction>,
     ) -> napi::Result<()> {
         self.inner
-            .save(&obj, tx.map(|tx| &mut *tx.inner))
+            .save(&mut obj, tx.map(|tx| &mut *tx.inner))
             .await
             .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))?;
         Ok(())

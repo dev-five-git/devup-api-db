@@ -7,7 +7,7 @@ use devup_migrate::{
     generate::generate_models_from_revisions, generate_revision_sql::generate_revision_action_sql,
 };
 use inflections::case::to_snake_case;
-use model::{DevupModel, get_all_models};
+use model::{DevupModel, DevupModelFieldType, get_all_models, get_model};
 use serde_json::Value;
 use sqlx::any::AnyTransactionManager;
 use sqlx::{AnyConnection, TransactionManager, query};
@@ -283,13 +283,16 @@ impl DevupSqlPool {
         Ok(())
     }
 
-    pub async fn save(&self, obj: &Value, tx: Option<&mut AnyConnection>) -> Result<(), Error> {
-        let table_name = obj
-            .get::<String>("__devup_name".to_string())
+    pub async fn save(&self, obj: &mut Value, tx: Option<&mut AnyConnection>) -> Result<(), Error> {
+        let model_name = obj
+            .get("__devup_name".to_string())
             .ok_or(Error::ColumnNotFound("__devup_name".to_string()))?
             .as_str()
             .ok_or(Error::ColumnNotFound("__devup_name".to_string()))?;
 
+        let instance_id = obj
+            .get("__devup_instance_id".to_string())
+            .and_then(|v| v.as_object());
         let mut keys = Vec::new();
         let mut values = Vec::new();
 
@@ -303,36 +306,67 @@ impl DevupSqlPool {
             }
             if let Some(value) = value.as_str() {
                 keys.push(to_snake_case(key));
-                values.push(value);
+                values.push(value.to_string());
+            } else if let Some(value) = value.as_bool() {
+                keys.push(to_snake_case(key));
+                values.push(value.to_string());
+            } else if let Some(value) = value.as_f64() {
+                keys.push(to_snake_case(key));
+                values.push(value.to_string());
+            } else if let Some(value) = value.as_i64() {
+                keys.push(to_snake_case(key));
+                values.push(value.to_string());
+            } else if let Some(value) = value.as_u64() {
+                keys.push(to_snake_case(key));
+                values.push(value.to_string());
             }
         }
 
-        let sql = format!(
-            "INSERT INTO {} ({}) VALUES ({})",
-            to_snake_case(table_name),
-            keys.join(", "),
-            values
-                .iter()
-                .enumerate()
-                .map(
-                    |(idx, _)| match self.options.database_strategy.get_query_params() {
-                        QueryParams::Number => format!("${}", idx + 1),
-                        QueryParams::QuestionMark => "?".to_string(),
-                    }
-                )
-                .collect::<Vec<String>>()
-                .join(", ")
-        );
+        match instance_id {
+            None => {
+                self.options
+                    .database_strategy
+                    .insert_sql_and_return_instance(
+                        tx.unwrap_or(&mut *self.pool.as_ref().unwrap().begin().await.unwrap()),
+                        get_model(model_name).map_err(|e| Error::ColumnNotFound(e.to_string()))?,
+                        obj,
+                    )
+                    .await?;
+            }
+            Some(instance_id) => {
+                // format!(
+                //                 "UPDATE {} SET {} WHERE {}",
+                //                 to_snake_case(model_name),
+                //                 keys.iter()
+                //                     .enumerate()
+                //                     .map(|(idx, key)| format!(
+                //                         "{} = {}",
+                //                         key,
+                //                         match self.options.database_strategy.get_query_params() {
+                //                             QueryParams::Number => format!("${}", idx + 1),
+                //                             QueryParams::QuestionMark => "?".to_string(),
+                //                         }
+                //                     ))
+                //                     .collect::<Vec<String>>()
+                //                     .join(", "),
+                //                 instance_id
+                //                     .iter()
+                //                     .map(|(key, value)| format!("{} = {}", to_snake_case(key), value))
+                //                     .collect::<Vec<String>>()
+                //                     .join(" AND ")
+                //             )
+            }
+        };
 
-        let mut query = query(&sql);
-        for value in values {
-            query = query.bind(value);
-        }
-        if let Some(tx) = tx {
-            query.execute(&mut *tx).await?;
-        } else {
-            query.execute(self.pool.as_ref().unwrap()).await?;
-        }
+        // let mut query = query(&sql);
+        // for value in values {
+        //     query = query.bind(value);
+        // }
+        // if let Some(tx) = tx {
+        //     query.execute(&mut *tx).await?;
+        // } else {
+        //     query.execute(self.pool.as_ref().unwrap()).await?;
+        // }
         Ok(())
     }
 }

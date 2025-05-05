@@ -17,3 +17,4 @@ model = { path = "../../../../core/model" }
 devup_node_struct = { path = "../../../../libs/node/struct" }
 devup_migrate = { path = "../../../core/devup_migrate" }
 database_strategy = { path = "../../../core/database_strategy" }
+devup_sql_json = { path = "../../../core/devup_sql_json" }

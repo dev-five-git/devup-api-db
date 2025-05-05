@@ -1,8 +1,22 @@
 use serde_json::{Map, Value};
 use sqlx::{
     Column, Row, ValueRef,
-    any::{AnyRow, AnyTypeInfoKind},
+    any::{AnyQueryResult, AnyRow, AnyTypeInfoKind},
 };
+
+pub struct AnyRowJson(pub Map<String, Value>);
+
+impl From<AnyRow> for AnyRowJson {
+    fn from(row: AnyRow) -> Self {
+        let mut res = Map::new();
+        for col in row.columns() {
+            let ty = col.type_info().kind();
+            let value = get_value_from_type_info(ty, &row, col.ordinal(), true);
+            res.insert(col.name().to_string(), value);
+        }
+        AnyRowJson(res)
+    }
+}
 
 fn get_value_from_type_info(
     ty: AnyTypeInfoKind,
@@ -34,12 +48,14 @@ fn get_value_from_type_info(
     }
 }
 
-pub fn create_object_from_row(row: &AnyRow) -> Map<String, Value> {
-    let mut res = Map::new();
-    for col in row.columns() {
-        let ty = col.type_info().kind();
-        let value = get_value_from_type_info(ty, row, col.ordinal(), true);
-        res.insert(col.name().to_string(), value);
+impl From<AnyQueryResult> for AnyRowJson {
+    fn from(row: AnyQueryResult) -> Self {
+        let mut res = Map::new();
+        // for col in row.
+        //     let ty = col.type_info().kind();
+        //     let value = get_value_from_type_info(ty, &row, col.ordinal(), true);
+        //     res.insert(col.name().to_string(), value);
+        // }
+        AnyRowJson(res)
     }
-    res
 }

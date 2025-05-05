@@ -74,13 +74,13 @@ describe.sequential('sqlite', async () => {
 
         @Column({
           default: Func.now(),
+          type: DevupModelColumnType.DateTime,
         })
         createdAt: Date
       }
 
       const hasRevision = await pool.hasRevision()
       expect(hasRevision).toBe(false)
-      console.log('hasRevision', hasRevision)
       if (!hasRevision) {
         await pool.setupRevision()
       }
@@ -92,12 +92,12 @@ describe.sequential('sqlite', async () => {
       const revisionSql = await pool.getRevisionSql(nextRevision, true)
       expect(revisionSql).toEqual([
         {
-          sql: `CREATE TABLE user (id INTEGER NOT NULL, username VARCHAR(255) NOT NULL DEFAULT \`devup\`, tag TEXT NULL, created_at DATE NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (id))`,
+          sql: `CREATE TABLE user (id INTEGER NOT NULL, username VARCHAR(255) NOT NULL DEFAULT \`devup\`, tag TEXT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (id))`,
           params: [],
         },
       ])
       expect(await pool.getCurrentRevision()).toBe(0)
-      // // migrate to next revision
+      // migrate to next revision
       await pool.migrate(nextRevision)
 
       expect(await pool.getCurrentRevision()).toBe(1)
@@ -107,7 +107,6 @@ describe.sequential('sqlite', async () => {
         id: 1,
         tag: '',
       })
-
       await pool.save(user)
       expect(await pool.fetchAll('SELECT COUNT(*) as count FROM user')).toEqual(
         [
@@ -117,7 +116,16 @@ describe.sequential('sqlite', async () => {
         ],
       )
       const ac = await pool.begin()
-      await pool.save(user, ac)
+      // assign __devup_instance_id to user
+      await pool.save(
+        User.create({
+          username: 'devup',
+          createdAt: new Date(),
+          id: 3,
+          tag: '',
+        }),
+        ac,
+      )
 
       expect(await pool.fetchAll('SELECT COUNT(*) as count FROM user')).toEqual(
         [
@@ -135,6 +143,17 @@ describe.sequential('sqlite', async () => {
           },
         ],
       )
+      console.log(user)
+
+      // user.id = 100
+      // await pool.save(user)
+      // expect(await pool.fetchAll('SELECT COUNT(*) as count FROM user')).toEqual(
+      //   [
+      //     {
+      //       count: 2,
+      //     },
+      //   ],
+      // )
       // await user.save()
 
       // const user2 = new User()

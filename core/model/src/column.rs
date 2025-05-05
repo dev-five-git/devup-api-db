@@ -16,12 +16,10 @@ pub enum DevupModelColumnType {
     Float,
     Number,
     Date,
-    Time {
-        timezone: bool,
-    },
-    DateTime {
-        timezone: bool,
-    },
+    // timezone
+    Time(bool),
+    // timezone
+    DateTime(bool),
     Binary,
     Enum(HashSet<String>),
 

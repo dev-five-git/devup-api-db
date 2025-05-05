@@ -8,3 +8,7 @@ sqlx = { version = "0.8" }
 database_strategy = { path = "../database_strategy" }
 async-trait = "0.1"
 model = { path = "../../../core/model" }
+devup_sql_json = { path = "../devup_sql_json" }
+devup_sql = { path = "../devup_sql" }
+serde_json = "1.0.140"
+inflections = "1.1.1"
