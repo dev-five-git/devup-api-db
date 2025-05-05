@@ -155,7 +155,8 @@ impl DatabaseStrategy for SqliteDatabaseStrategy {
             }
         }
 
-        let result: AnyQueryResult = query.execute(&mut *tx).await?;
+        // let result: AnyQueryResult = query.execute(&mut *tx).await?;
+        let result: AnyRow = query.fetch_one(&mut *tx).await?;
         let instance = AnyRowJson::from(result).0;
         Ok(InsertResult {
             instance_id: {
