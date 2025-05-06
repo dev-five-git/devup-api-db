@@ -1,37 +1,210 @@
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use async_trait::async_trait;
-use database_strategy::{DatabaseStrategy, InsertResult, QueryParams};
-use devup_sql_json::any_row::AnyRowJson;
+use database_strategy::{
+    DatabaseStrategy, DatabaseStrategyOptions, DatabaseTransaction, InsertResult, QueryParams,
+};
 use inflections::case::to_snake_case;
 use model::{
     DevupModel, DevupModelFieldType,
     column::{DevupModelColumn, DevupModelColumnType},
 };
 use serde_json::{Map, Value};
-use sqlx::{Any, AnyConnection, Error, Executor, Pool, Row, Transaction, any::AnyRow};
+use sqlx::{
+    Error, Executor, Pool, Postgres, Row, TransactionManager,
+    any::install_default_drivers,
+    postgres::{PgPoolOptions, PgTransactionManager},
+};
 
-pub struct PostgresDatabaseStrategy;
+#[derive(Debug, Default)]
+pub struct PostgresDatabaseStrategy {
+    pool: Option<Pool<Postgres>>,
+}
 
 #[async_trait]
 impl DatabaseStrategy for PostgresDatabaseStrategy {
-    /// check to exists devup_revisions table
-    async fn has_revision(&self, pool: &Pool<Any>) -> Result<bool, Error> {
-        let query: sqlx::query::Query<'_, Any, sqlx::any::AnyArguments<'_>> = sqlx::query(
-            "SELECT COUNT(*) as count FROM information_schema.tables WHERE table_name = 'devup_revision'",
-        );
-        let result = pool.fetch_one(query).await?;
-        Ok(result.try_get::<i32, usize>(0).unwrap_or(0) > 0)
+    async fn connect(&mut self, options: &DatabaseStrategyOptions) -> Result<(), Error> {
+        install_default_drivers();
+        let mut pool = PgPoolOptions::new();
+        if let Some(max_connections) = options.max_connections {
+            pool = pool.max_connections(max_connections);
+        }
+        if let Some(min_connections) = options.min_connections {
+            pool = pool.min_connections(min_connections);
+        }
+        if let Some(max_lifetime) = options.max_lifetime {
+            pool = pool.max_lifetime(Duration::from_secs(max_lifetime));
+        }
+        if let Some(idle_timeout) = options.idle_timeout {
+            pool = pool.idle_timeout(Duration::from_secs(idle_timeout));
+        }
+
+        let pool = pool.connect(&options.url).await?;
+        self.pool = Some(pool);
+        Ok(())
     }
 
-    async fn setup_revision(&self, tx: &mut Transaction<'_, Any>) -> Result<(), Error> {
-        tx.execute(sqlx::query("CREATE TABLE devup_revision (version INT NOT NULL PRIMARY KEY, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)")).await?;
+    async fn close(&mut self) -> Result<(), Error> {
+        self.pool.take().ok_or(Error::PoolClosed)?.close().await;
+        Ok(())
+    }
+
+    async fn fetch_one(
+        &self,
+        query: &str,
+        params: &[Value],
+        tx: Option<&mut DatabaseTransaction>,
+    ) -> Result<Value, Error> {
+        let mut query = sqlx::query(query);
+        for param in params {
+            query = query.bind(param);
+        }
+        match tx {
+            Some(tx) => {
+                if let DatabaseTransaction::Postgres(tx) = tx {
+                    Ok(query
+                        .fetch_one(&mut **tx)
+                        .await?
+                        .try_get::<Value, usize>(0)
+                        .unwrap_or(Value::Null))
+                } else {
+                    Err(Error::BeginFailed)
+                }
+            }
+            None => Ok(query
+                .fetch_one(self.pool.as_ref().ok_or(Error::PoolClosed)?)
+                .await?
+                .try_get::<Value, usize>(0)
+                .unwrap_or(Value::Null)),
+        }
+    }
+
+    async fn fetch_optional(
+        &self,
+        query: &str,
+        params: &[Value],
+        tx: Option<&mut DatabaseTransaction>,
+    ) -> Result<Option<Value>, Error> {
+        let mut query = sqlx::query(query);
+        for param in params {
+            query = query.bind(param);
+        }
+
+        match tx {
+            Some(tx) => {
+                if let DatabaseTransaction::Postgres(tx) = tx {
+                    Ok(query
+                        .fetch_optional(&mut **tx)
+                        .await?
+                        .map(|row| row.try_get::<Value, usize>(0).unwrap_or(Value::Null)))
+                } else {
+                    Err(Error::BeginFailed)
+                }
+            }
+            None => Ok(query
+                .fetch_optional(self.pool.as_ref().ok_or(Error::PoolClosed)?)
+                .await?
+                .map(|row| row.try_get::<Value, usize>(0).unwrap_or(Value::Null))),
+        }
+    }
+
+    async fn fetch_all(
+        &self,
+        query: &str,
+        params: &[Value],
+        tx: Option<&mut DatabaseTransaction>,
+    ) -> Result<Vec<Value>, Error> {
+        let mut query = sqlx::query(query);
+        for param in params {
+            query = query.bind(param);
+        }
+        match tx {
+            Some(tx) => {
+                if let DatabaseTransaction::Postgres(tx) = tx {
+                    Ok(query
+                        .fetch_all(&mut **tx)
+                        .await?
+                        .iter()
+                        .map(|row| row.try_get::<Value, usize>(0).unwrap_or(Value::Null))
+                        .collect::<Vec<Value>>())
+                } else {
+                    Err(Error::BeginFailed)
+                }
+            }
+            None => Ok(query
+                .fetch_all(self.pool.as_ref().ok_or(Error::PoolClosed)?)
+                .await?
+                .iter()
+                .map(|row| row.try_get::<Value, usize>(0).unwrap_or(Value::Null))
+                .collect::<Vec<Value>>()),
+        }
+    }
+
+    async fn execute(
+        &self,
+        query: &str,
+        params: &[Value],
+        tx: Option<&mut DatabaseTransaction>,
+    ) -> Result<(), Error> {
+        let mut query = sqlx::query(query);
+        for param in params {
+            query = query.bind(param);
+        }
+        match tx {
+            Some(tx) => {
+                if let DatabaseTransaction::Postgres(tx) = tx {
+                    query.execute(&mut **tx).await?;
+                }
+            }
+            None => {
+                query
+                    .execute(self.pool.as_ref().ok_or(Error::PoolClosed)?)
+                    .await?;
+            }
+        }
+        Ok(())
+    }
+
+    async fn begin(&self) -> Result<DatabaseTransaction, Error> {
+        let pool = self.pool.as_ref().ok_or(Error::PoolClosed)?;
+        let tx = pool.begin().await?;
+        Ok(DatabaseTransaction::Postgres(tx))
+    }
+
+    async fn commit(&self, tx: &mut DatabaseTransaction) -> Result<(), Error> {
+        match tx {
+            DatabaseTransaction::Postgres(tx) => {
+                PgTransactionManager::commit(&mut **tx).await?;
+                Ok(())
+            }
+            _ => Err(Error::BeginFailed),
+        }
+    }
+
+    async fn rollback(&self, tx: &mut DatabaseTransaction) -> Result<(), Error> {
+        match tx {
+            DatabaseTransaction::Postgres(tx) => {
+                PgTransactionManager::rollback(&mut **tx).await?;
+                Ok(())
+            }
+            _ => Err(Error::BeginFailed),
+        }
+    }
+    /// check to exists devup_revisions table
+    async fn has_revision(&self) -> Result<bool, Error> {
+        Ok(self.fetch_one("SELECT COUNT(*) as count FROM information_schema.tables WHERE table_name = 'devup_revision'", &[],None).await?.as_u64().unwrap_or(0) > 0)
+    }
+
+    async fn setup_revision(&self, tx: &mut DatabaseTransaction) -> Result<(), Error> {
+        if let DatabaseTransaction::Postgres(tx) = tx {
+            tx.execute(sqlx::query("CREATE TABLE devup_revision (version INT NOT NULL PRIMARY KEY, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)")).await?;
+        }
         Ok(())
     }
 
     fn convert_sql_column_type(&self, column: &DevupModelColumn) -> String {
         match &column.r#type {
-            DevupModelColumnType::String(length) => format!("VARCHAR({})", length),
+            DevupModelColumnType::String(length) => format!("VARCHAR({length})"),
             DevupModelColumnType::Integer => {
                 if column.auto_increment {
                     "SERIAL".to_string()
@@ -58,7 +231,7 @@ impl DatabaseStrategy for PostgresDatabaseStrategy {
                     "ENUM({})",
                     hash_set
                         .iter()
-                        .map(|s| format!("'{}'", s))
+                        .map(|s| format!("'{s}'"))
                         .collect::<Vec<String>>()
                         .join(", ")
                 )
@@ -80,16 +253,14 @@ impl DatabaseStrategy for PostgresDatabaseStrategy {
     }
 
     fn get_default_function_sql(&self, default: &str) -> String {
-        match default {
-            _ => default.to_string(),
-        }
+        default.to_string()
     }
 
     async fn insert_sql_and_return_instance(
         &self,
-        tx: &mut AnyConnection,
         model: Arc<DevupModel>,
         obj: &Value,
+        tx: &mut DatabaseTransaction,
     ) -> Result<InsertResult, Error> {
         // if pk is single column, using last_insert_id()
 
@@ -100,7 +271,7 @@ impl DatabaseStrategy for PostgresDatabaseStrategy {
                 continue;
             }
             fields.push(to_snake_case(key));
-            values.push(value.to_string());
+            values.push(value.clone());
         }
         // insert section
         let q = format!(
@@ -109,12 +280,7 @@ impl DatabaseStrategy for PostgresDatabaseStrategy {
             fields.join(", "),
             values.iter().map(|_| "?").collect::<Vec<&str>>().join(", "),
         );
-        let mut query = sqlx::query(&q);
-        for value in values {
-            query = query.bind(value);
-        }
-        let result: AnyRow = query.fetch_one(&mut *tx).await?;
-        let instance = AnyRowJson::from(result).0;
+        let instance = self.fetch_one(&q, &values, Some(tx)).await?;
         Ok(InsertResult {
             instance_id: {
                 let mut instance_id = Map::new();
@@ -133,7 +299,7 @@ impl DatabaseStrategy for PostgresDatabaseStrategy {
                 }
                 instance_id
             },
-            instance,
+            instance: instance.as_object().unwrap().clone(),
         })
     }
 }

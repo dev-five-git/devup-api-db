@@ -1,79 +1,53 @@
-use database_strategy::{DatabaseStrategy, QueryParams};
-
-use devup_migrate::generate_revision_sql::GenerateRevisionActionSqlResult;
-use devup_migrate::get_all_revisions;
-use devup_migrate::revision::DevupSqlRevision;
-use devup_migrate::{
-    generate::generate_models_from_revisions, generate_revision_sql::generate_revision_action_sql,
+use database_strategy::{
+    DatabaseStrategy, DatabaseStrategyOptions, DatabaseTransaction, QueryParams,
 };
-use inflections::case::to_snake_case;
-use model::{DevupModel, DevupModelFieldType, get_all_models, get_model};
+
+use devup_migrate::{
+    generate::generate_models_from_revisions,
+    generate_revision_sql::{GenerateRevisionActionSqlResult, generate_revision_action_sql},
+    get_all_revisions,
+    revision::DevupSqlRevision,
+};
+use inflections::case::{to_camel_case, to_snake_case};
+use model::{DevupModel, get_all_models, get_model};
 use serde_json::Value;
-use sqlx::any::AnyTransactionManager;
-use sqlx::{AnyConnection, TransactionManager, query};
-use std::time::Duration;
 
 use devup_database_diff::diff_models;
-use sqlx::{
-    Any, Error, Executor, Pool, Row, Transaction,
-    any::{AnyPoolOptions, install_default_drivers},
-};
+use sqlx::{Error, Executor, Row};
 
 pub struct DevupSqlPool {
-    pool: Option<Pool<Any>>,
-    options: DevupSqlPoolOptions,
+    pub options: DevupSqlPoolOptions,
 }
 
 pub struct DevupSqlPoolOptions {
-    pub max_connections: Option<u32>,
-    pub min_connections: Option<u32>,
-    pub max_lifetime: Option<u32>,
-    pub idle_timeout: Option<u32>,
-    pub url: String,
     pub database_strategy: Box<dyn DatabaseStrategy>,
 }
 
 impl DevupSqlPool {
     pub fn new(options: DevupSqlPoolOptions) -> Self {
-        Self {
-            pool: None,
-            options,
-        }
+        Self { options }
     }
 
-    pub async fn connect(&mut self) -> Result<(), Error> {
-        install_default_drivers();
-        let mut pool = AnyPoolOptions::new();
-        if let Some(max_connections) = self.options.max_connections {
-            pool = pool.max_connections(max_connections);
-        }
-        if let Some(min_connections) = self.options.min_connections {
-            pool = pool.min_connections(min_connections);
-        }
-        if let Some(max_lifetime) = self.options.max_lifetime {
-            pool = pool.max_lifetime(Duration::from_secs(max_lifetime as u64));
-        }
-        if let Some(idle_timeout) = self.options.idle_timeout {
-            pool = pool.idle_timeout(Duration::from_secs(idle_timeout as u64));
-        }
-
-        self.pool = Some(pool.connect(&self.options.url).await?);
+    pub async fn connect(&mut self, options: &DatabaseStrategyOptions) -> Result<(), Error> {
+        self.options.database_strategy.connect(options).await?;
         Ok(())
     }
 
     pub async fn get_current_revision(&self) -> Result<i32, Error> {
-        if let Some(pool) = &self.pool {
-            let revision = pool
-                .fetch_one("SELECT MAX(version) as version FROM devup_revision")
-                .await?;
-            if let Some(revision) = revision.try_get::<Option<i32>, usize>(0)? {
-                Ok(revision)
-            } else {
-                Ok(0)
-            }
-        } else {
-            Err(Error::PoolClosed)
-        }
+        self.options
+            .database_strategy
+            .fetch_one(
+                "SELECT MAX(version) as version FROM devup_revision",
+                &[],
+                None,
+            )
+            .await
+            .map(|e| {
+                e.as_object()
+                    .and_then(|obj| obj.get("version"))
+                    .and_then(|val| val.as_i64())
+                    .unwrap_or(0) as i32
+            })
     }
 
     pub async fn create_revision(&self) -> Result<i32, Box<dyn std::error::Error>> {
@@ -105,25 +79,22 @@ impl DevupSqlPool {
                 result.push(sql);
             }
             Ok(result)
-        } else {
-            if is_up && revisions.len() as i32 + 1 == revision {
-                let old_models = generate_models_from_revisions(&revisions);
-                let models: Vec<DevupModel> = get_all_models()?
-                    .iter()
-                    .map(|m| m.as_ref().clone())
-                    .collect();
+        } else if is_up && revisions.len() as i32 + 1 == revision {
+            let old_models = generate_models_from_revisions(&revisions);
+            let models: Vec<DevupModel> = get_all_models()?
+                .iter()
+                .map(|m| m.as_ref().clone())
+                .collect();
 
-                let diff_version = diff_models(&old_models, &models);
-                let mut result = Vec::new();
-                for action in diff_version {
-                    let sql =
-                        generate_revision_action_sql(&action, &self.options.database_strategy);
-                    result.push(sql);
-                }
-                Ok(result)
-            } else {
-                Err("Revision not found".into())
+            let diff_version = diff_models(&old_models, &models);
+            let mut result = Vec::new();
+            for action in diff_version {
+                let sql = generate_revision_action_sql(&action, &self.options.database_strategy);
+                result.push(sql);
             }
+            Ok(result)
+        } else {
+            Err("Revision not found".into())
         }
     }
 
@@ -141,30 +112,41 @@ impl DevupSqlPool {
             for action in diff_version {
                 let sql = generate_revision_action_sql(&action, &self.options.database_strategy);
                 for action in sql.result {
-                    let mut query = query(&action.sql);
-                    for param in action.params {
-                        query = query.bind(param);
-                    }
-                    query.execute(&mut *tx).await?;
+                    self.options
+                        .database_strategy
+                        .execute(
+                            &action.sql,
+                            &action
+                                .params
+                                .iter()
+                                .map(|p| p.to_string().into())
+                                .collect::<Vec<Value>>(),
+                            Some(&mut tx),
+                        )
+                        .await?;
                 }
             }
 
             // add revision
-            query(&format!(
-                "INSERT INTO devup_revision (version, created_at) VALUES ({}, {})",
-                match self.options.database_strategy.get_query_params() {
-                    QueryParams::Number => "$1",
-                    QueryParams::QuestionMark => "?",
-                },
-                self.options
-                    .database_strategy
-                    .get_default_function_sql("now()"),
-            ))
-            .bind(target_revision)
-            .execute(&mut *tx)
-            .await?;
+            self.options
+                .database_strategy
+                .execute(
+                    &format!(
+                        "INSERT INTO devup_revision (version, created_at) VALUES ({}, {})",
+                        match self.options.database_strategy.get_query_params() {
+                            QueryParams::Number => "$1",
+                            QueryParams::QuestionMark => "?",
+                        },
+                        self.options
+                            .database_strategy
+                            .get_default_function_sql("now()"),
+                    ),
+                    &[target_revision.into()],
+                    Some(&mut tx),
+                )
+                .await?;
 
-            self.commit(&mut *tx).await?;
+            self.options.database_strategy.commit(&mut tx).await?;
             return Ok(());
         }
 
@@ -206,40 +188,46 @@ impl DevupSqlPool {
             } {
                 let result = generate_revision_action_sql(action, &self.options.database_strategy);
                 for action in result.result {
-                    let mut query = query(&action.sql);
-                    for param in action.params {
-                        query = query.bind(param);
-                    }
-                    query.execute(&mut *tx).await?;
+                    self.options
+                        .database_strategy
+                        .execute(
+                            &action.sql,
+                            &action
+                                .params
+                                .iter()
+                                .map(|p| p.to_string().into())
+                                .collect::<Vec<Value>>(),
+                            Some(&mut tx),
+                        )
+                        .await?;
                 }
             }
         }
         // add revision
-        query(&format!(
-            "INSERT INTO devup_revision (version, created_at) VALUES ({}, {})",
-            match self.options.database_strategy.get_query_params() {
-                QueryParams::Number => "$1",
-                QueryParams::QuestionMark => "?",
-            },
-            self.options
-                .database_strategy
-                .get_default_function_sql("now()"),
-        ))
-        .bind(target_revision)
-        .execute(&mut *tx)
-        .await?;
-        self.commit(&mut *tx).await?;
+        self.options
+            .database_strategy
+            .execute(
+                &format!(
+                    "INSERT INTO devup_revision (version, created_at) VALUES ({}, {})",
+                    match self.options.database_strategy.get_query_params() {
+                        QueryParams::Number => "$1",
+                        QueryParams::QuestionMark => "?",
+                    },
+                    self.options
+                        .database_strategy
+                        .get_default_function_sql("now()"),
+                ),
+                &[target_revision.into()],
+                Some(&mut tx),
+            )
+            .await?;
+        self.options.database_strategy.commit(&mut tx).await?;
         Ok(())
     }
 
     /// check to exists devup_revisions table
     pub async fn has_revision(&self) -> Result<bool, Error> {
-        if let Some(pool) = &self.pool {
-            let result = self.options.database_strategy.has_revision(pool);
-            result.await
-        } else {
-            Err(Error::PoolClosed)
-        }
+        self.options.database_strategy.has_revision().await
     }
 
     pub async fn setup_revision(&self) -> Result<(), Box<dyn std::error::Error>> {
@@ -248,44 +236,37 @@ impl DevupSqlPool {
             .database_strategy
             .setup_revision(&mut tx)
             .await?;
-        self.commit(&mut *tx).await?;
+        self.options.database_strategy.commit(&mut tx).await?;
         Ok(())
     }
 
-    pub fn get_pool(&self) -> Option<&Pool<Any>> {
-        self.pool.as_ref()
+    pub async fn close(&mut self) -> Result<(), Error> {
+        self.options.database_strategy.close().await
     }
 
-    pub async fn close_pool(&mut self) -> Result<(), Error> {
-        if let Some(pool) = self.pool.take() {
-            pool.close().await;
-            Ok(())
-        } else {
-            Err(Error::PoolClosed)
-        }
+    pub async fn begin(&self) -> Result<DatabaseTransaction, Error> {
+        self.options.database_strategy.begin().await
     }
 
-    pub async fn begin(&self) -> Result<Transaction<'static, Any>, Error> {
-        if let Some(pool) = self.pool.as_ref() {
-            pool.begin().await
-        } else {
-            Err(Error::PoolClosed)
-        }
-    }
+    pub async fn commit(&self, tx: &mut DatabaseTransaction) -> Result<(), Error> {
+        self.options.database_strategy.commit(tx).await?;
 
-    pub async fn commit(&self, tx: &mut AnyConnection) -> Result<(), Error> {
-        AnyTransactionManager::commit(tx).await?;
         Ok(())
     }
 
-    pub async fn rollback(&self, tx: &mut AnyConnection) -> Result<(), Error> {
-        AnyTransactionManager::rollback(tx).await?;
+    pub async fn rollback(&self, tx: &mut DatabaseTransaction) -> Result<(), Error> {
+        self.options.database_strategy.rollback(tx).await?;
         Ok(())
     }
 
-    pub async fn save(&self, obj: &mut Value, tx: Option<&mut AnyConnection>) -> Result<(), Error> {
+    pub async fn save(
+        &self,
+        obj: &Value,
+        tx: Option<&mut DatabaseTransaction>,
+    ) -> Result<Value, Error> {
+        let mut obj = obj.clone();
         let model_name = obj
-            .get("__devup_name".to_string())
+            .get("__devup_name")
             .ok_or(Error::ColumnNotFound("__devup_name".to_string()))?
             .as_str()
             .ok_or(Error::ColumnNotFound("__devup_name".to_string()))?;
@@ -307,66 +288,98 @@ impl DevupSqlPool {
             if let Some(value) = value.as_str() {
                 keys.push(to_snake_case(key));
                 values.push(value.to_string());
-            } else if let Some(value) = value.as_bool() {
-                keys.push(to_snake_case(key));
-                values.push(value.to_string());
-            } else if let Some(value) = value.as_f64() {
-                keys.push(to_snake_case(key));
-                values.push(value.to_string());
-            } else if let Some(value) = value.as_i64() {
-                keys.push(to_snake_case(key));
-                values.push(value.to_string());
-            } else if let Some(value) = value.as_u64() {
+            } else {
                 keys.push(to_snake_case(key));
                 values.push(value.to_string());
             }
         }
 
-        match instance_id {
-            None => {
-                self.options
-                    .database_strategy
-                    .insert_sql_and_return_instance(
-                        tx.unwrap_or(&mut *self.pool.as_ref().unwrap().begin().await.unwrap()),
-                        get_model(model_name).map_err(|e| Error::ColumnNotFound(e.to_string()))?,
-                        obj,
-                    )
-                    .await?;
-            }
-            Some(instance_id) => {
-                // format!(
-                //                 "UPDATE {} SET {} WHERE {}",
-                //                 to_snake_case(model_name),
-                //                 keys.iter()
-                //                     .enumerate()
-                //                     .map(|(idx, key)| format!(
-                //                         "{} = {}",
-                //                         key,
-                //                         match self.options.database_strategy.get_query_params() {
-                //                             QueryParams::Number => format!("${}", idx + 1),
-                //                             QueryParams::QuestionMark => "?".to_string(),
-                //                         }
-                //                     ))
-                //                     .collect::<Vec<String>>()
-                //                     .join(", "),
-                //                 instance_id
-                //                     .iter()
-                //                     .map(|(key, value)| format!("{} = {}", to_snake_case(key), value))
-                //                     .collect::<Vec<String>>()
-                //                     .join(" AND ")
-                //             )
-            }
+        let result = match instance_id {
+            None => match tx {
+                Some(tx) => {
+                    self.options
+                        .database_strategy
+                        .insert_sql_and_return_instance(
+                            get_model(model_name)
+                                .map_err(|e| Error::ColumnNotFound(e.to_string()))?,
+                            &obj,
+                            tx,
+                        )
+                        .await?
+                }
+                None => {
+                    let mut tx = self.begin().await?;
+                    match self
+                        .options
+                        .database_strategy
+                        .insert_sql_and_return_instance(
+                            get_model(model_name)
+                                .map_err(|e| Error::ColumnNotFound(e.to_string()))?,
+                            &obj,
+                            &mut tx,
+                        )
+                        .await
+                    {
+                        Ok(result) => {
+                            self.options.database_strategy.commit(&mut tx).await?;
+                            result
+                        }
+                        Err(e) => {
+                            self.options.database_strategy.rollback(&mut tx).await?;
+                            return Err(e);
+                        }
+                    }
+                }
+            },
+            Some(instance_id) => match tx {
+                Some(tx) => {
+                    self.options
+                        .database_strategy
+                        .insert_sql_and_return_instance(
+                            get_model(model_name)
+                                .map_err(|e| Error::ColumnNotFound(e.to_string()))?,
+                            &obj,
+                            tx,
+                        )
+                        .await?
+                }
+                None => {
+                    let mut tx = self.begin().await?;
+                    match self
+                        .options
+                        .database_strategy
+                        .insert_sql_and_return_instance(
+                            get_model(model_name)
+                                .map_err(|e| Error::ColumnNotFound(e.to_string()))?,
+                            &obj,
+                            &mut tx,
+                        )
+                        .await
+                    {
+                        Ok(result) => {
+                            self.options.database_strategy.commit(&mut tx).await?;
+                            result
+                        }
+                        Err(e) => {
+                            self.options.database_strategy.rollback(&mut tx).await?;
+                            return Err(e);
+                        }
+                    }
+                }
+            },
         };
+        let obj_mut = obj
+            .as_object_mut()
+            .ok_or(Error::ColumnNotFound("__devup_instance_id".to_string()))?;
+        result.instance.iter().for_each(|(key, value)| {
+            if let Some(value) = value.as_str() {
+                obj_mut.insert(to_camel_case(key), value.to_string().into());
+            } else {
+                obj_mut.insert(to_camel_case(key), value.clone());
+            }
+        });
+        obj_mut.insert("__devup_instance_id".to_string(), result.instance_id.into());
 
-        // let mut query = query(&sql);
-        // for value in values {
-        //     query = query.bind(value);
-        // }
-        // if let Some(tx) = tx {
-        //     query.execute(&mut *tx).await?;
-        // } else {
-        //     query.execute(self.pool.as_ref().unwrap()).await?;
-        // }
-        Ok(())
+        Ok(obj.into())
     }
 }

@@ -71,7 +71,7 @@ pub fn convert_to_route_path(path: &str) -> String {
     }
 
     if !result.starts_with("/") {
-        result = format!("/{}", result);
+        result = format!("/{result}");
     }
 
     if result.len() > 1 && result.ends_with("/") {

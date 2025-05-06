@@ -1,43 +1,212 @@
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use async_trait::async_trait;
-use database_strategy::DatabaseStrategy;
-use database_strategy::InsertResult;
-use database_strategy::QueryParams;
+use database_strategy::{
+    DatabaseStrategy, DatabaseStrategyOptions, DatabaseTransaction, InsertResult, QueryParams,
+};
 use devup_sql::where_query::generate_where_sql;
-use devup_sql_json::any_row::AnyRowJson;
 use inflections::case::to_snake_case;
-use model::DevupModel;
-use model::DevupModelFieldType;
-use model::column::DevupModelColumn;
-use model::column::DevupModelColumnType;
-use serde_json::Map;
-use serde_json::Value;
-use sqlx::AnyConnection;
-use sqlx::any::AnyRow;
-use sqlx::{Any, Error, Executor, Pool, Row, Transaction};
+use model::{
+    DevupModel, DevupModelFieldType,
+    column::{DevupModelColumn, DevupModelColumnType},
+};
+use serde_json::{Map, Value};
+use sqlx::{MySql, TransactionManager};
 
-pub struct MysqlDatabaseStrategy;
+use sqlx::{
+    Error, Executor, Pool, Row,
+    any::install_default_drivers,
+    mysql::{MySqlPoolOptions, MySqlTransactionManager},
+};
+
+#[derive(Debug, Default)]
+pub struct MysqlDatabaseStrategy {
+    pool: Option<Pool<MySql>>,
+}
 
 #[async_trait]
 impl DatabaseStrategy for MysqlDatabaseStrategy {
-    /// check to exists devup_revisions table
-    async fn has_revision(&self, pool: &Pool<Any>) -> Result<bool, Error> {
-        let query: sqlx::query::Query<'_, Any, sqlx::any::AnyArguments<'_>> = sqlx::query(
-            "SELECT COUNT(*) as count FROM information_schema.tables WHERE table_name = 'devup_revision'",
-        );
-        let result = pool.fetch_one(query).await?;
-        Ok(result.try_get::<i32, usize>(0).unwrap_or(0) > 0)
+    async fn connect(&mut self, options: &DatabaseStrategyOptions) -> Result<(), Error> {
+        install_default_drivers();
+        let mut pool = MySqlPoolOptions::new();
+        if let Some(max_connections) = options.max_connections {
+            pool = pool.max_connections(max_connections);
+        }
+        if let Some(min_connections) = options.min_connections {
+            pool = pool.min_connections(min_connections);
+        }
+        if let Some(max_lifetime) = options.max_lifetime {
+            pool = pool.max_lifetime(Duration::from_secs(max_lifetime));
+        }
+        if let Some(idle_timeout) = options.idle_timeout {
+            pool = pool.idle_timeout(Duration::from_secs(idle_timeout));
+        }
+
+        let pool = pool.connect(&options.url).await?;
+
+        self.pool = Some(pool);
+        Ok(())
     }
 
-    async fn setup_revision(&self, tx: &mut Transaction<'_, Any>) -> Result<(), Error> {
-        tx.execute(sqlx::query("CREATE TABLE devup_revision (version INT NOT NULL PRIMARY KEY, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)")).await?;
+    async fn close(&mut self) -> Result<(), Error> {
+        self.pool.take().ok_or(Error::PoolClosed)?.close().await;
+        Ok(())
+    }
+
+    async fn fetch_one(
+        &self,
+        query: &str,
+        params: &[Value],
+        tx: Option<&mut DatabaseTransaction>,
+    ) -> Result<Value, Error> {
+        let mut query = sqlx::query::<MySql>(query);
+        for param in params {
+            query = query.bind(param);
+        }
+        match tx {
+            Some(tx) => {
+                if let DatabaseTransaction::Mysql(tx) = tx {
+                    query.fetch_one(&mut **tx).await?.try_get::<Value, usize>(0)
+                } else {
+                    Err(Error::BeginFailed)
+                }
+            }
+            None => query
+                .fetch_one(self.pool.as_ref().ok_or(Error::PoolClosed)?)
+                .await?
+                .try_get::<Value, usize>(0),
+        }
+    }
+
+    async fn fetch_optional(
+        &self,
+        query: &str,
+        params: &[Value],
+        tx: Option<&mut DatabaseTransaction>,
+    ) -> Result<Option<Value>, Error> {
+        let mut query = sqlx::query::<MySql>(query);
+        for param in params {
+            query = query.bind(param);
+        }
+        match tx {
+            Some(tx) => {
+                if let DatabaseTransaction::Mysql(tx) = tx {
+                    Ok(query
+                        .fetch_optional(&mut **tx)
+                        .await?
+                        .map(|row| row.try_get::<Value, usize>(0).unwrap_or(Value::Null)))
+                } else {
+                    Err(Error::BeginFailed)
+                }
+            }
+            None => Ok(query
+                .fetch_optional(self.pool.as_ref().ok_or(Error::PoolClosed)?)
+                .await?
+                .map(|row| row.try_get::<Value, usize>(0).unwrap_or(Value::Null))),
+        }
+    }
+
+    async fn fetch_all(
+        &self,
+        query: &str,
+        params: &[Value],
+        tx: Option<&mut DatabaseTransaction>,
+    ) -> Result<Vec<Value>, Error> {
+        let mut query = sqlx::query::<MySql>(query);
+        for param in params {
+            query = query.bind(param);
+        }
+        match tx {
+            Some(tx) => {
+                if let DatabaseTransaction::Mysql(tx) = tx {
+                    Ok(query
+                        .fetch_all(&mut **tx)
+                        .await?
+                        .iter()
+                        .map(|row| row.try_get::<Value, usize>(0).unwrap_or(Value::Null))
+                        .collect::<Vec<Value>>())
+                } else {
+                    Err(Error::BeginFailed)
+                }
+            }
+            None => Ok(query
+                .fetch_all(self.pool.as_ref().ok_or(Error::PoolClosed)?)
+                .await?
+                .iter()
+                .map(|row| row.try_get::<Value, usize>(0).unwrap_or(Value::Null))
+                .collect::<Vec<Value>>()),
+        }
+    }
+
+    async fn execute(
+        &self,
+        query: &str,
+        params: &[Value],
+        tx: Option<&mut DatabaseTransaction>,
+    ) -> Result<(), Error> {
+        let mut query = sqlx::query::<MySql>(query);
+        for param in params {
+            query = query.bind(param);
+        }
+        match tx {
+            Some(tx) => {
+                if let DatabaseTransaction::Mysql(tx) = tx {
+                    query.execute(&mut **tx).await?;
+                    Ok(())
+                } else {
+                    Err(Error::BeginFailed)
+                }
+            }
+            None => {
+                query
+                    .execute(self.pool.as_ref().ok_or(Error::PoolClosed)?)
+                    .await?;
+                Ok(())
+            }
+        }
+    }
+
+    async fn begin(&self) -> Result<DatabaseTransaction, Error> {
+        let pool = self.pool.as_ref().ok_or(Error::PoolClosed)?;
+        let tx = pool.begin().await?;
+        Ok(DatabaseTransaction::Mysql(tx))
+    }
+
+    async fn commit(&self, tx: &mut DatabaseTransaction) -> Result<(), Error> {
+        match tx {
+            DatabaseTransaction::Mysql(tx) => {
+                MySqlTransactionManager::commit(tx).await?;
+                Ok(())
+            }
+            _ => Err(Error::BeginFailed),
+        }
+    }
+
+    async fn rollback(&self, tx: &mut DatabaseTransaction) -> Result<(), Error> {
+        match tx {
+            DatabaseTransaction::Mysql(tx) => {
+                MySqlTransactionManager::rollback(tx).await?;
+                Ok(())
+            }
+            _ => Err(Error::BeginFailed),
+        }
+    }
+
+    /// check to exists devup_revisions table
+    async fn has_revision(&self) -> Result<bool, Error> {
+        Ok(self.fetch_one("SELECT COUNT(*) as count FROM information_schema.tables WHERE table_name = 'devup_revision'", &[], None).await?.as_u64().unwrap_or(0) > 0)
+    }
+
+    async fn setup_revision(&self, tx: &mut DatabaseTransaction) -> Result<(), Error> {
+        if let DatabaseTransaction::Mysql(tx) = tx {
+            tx.execute(sqlx::query("CREATE TABLE devup_revision (version INT NOT NULL PRIMARY KEY, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)")).await?;
+        }
         Ok(())
     }
 
     fn convert_sql_column_type(&self, column: &DevupModelColumn) -> String {
         match &column.r#type {
-            DevupModelColumnType::String(length) => format!("VARCHAR({})", length),
+            DevupModelColumnType::String(length) => format!("VARCHAR({length})"),
             DevupModelColumnType::Integer => "INTEGER".to_string(),
             DevupModelColumnType::Float => "FLOAT".to_string(),
             DevupModelColumnType::Boolean => "BOOLEAN".to_string(),
@@ -58,7 +227,7 @@ impl DatabaseStrategy for MysqlDatabaseStrategy {
                     "ENUM({})",
                     hash_set
                         .iter()
-                        .map(|s| format!("'{}'", s))
+                        .map(|s| format!("'{s}'"))
                         .collect::<Vec<String>>()
                         .join(", ")
                 )
@@ -80,29 +249,14 @@ impl DatabaseStrategy for MysqlDatabaseStrategy {
     }
 
     fn get_default_function_sql(&self, default: &str) -> String {
-        match default {
-            _ => default.to_string(),
-        }
+        default.to_string()
     }
-
-    // fn convert_value_to_sql_value(
-    //     &self,
-    //     value: String,
-    //     column_type: &DevupModelColumnType,
-    // ) -> String {
-    //     match column_type {
-    //         DevupModelColumnType::Date => format!("'{}'", value),
-    //         DevupModelColumnType::Time { timezone } => format!("'{}'", value),
-    //         DevupModelColumnType::DateTime { timezone } => format!("'{}'", value),
-    //         _ => value,
-    //     }
-    // }
 
     async fn insert_sql_and_return_instance(
         &self,
-        tx: &mut AnyConnection,
         model: Arc<DevupModel>,
         obj: &Value,
+        tx: &mut DatabaseTransaction,
     ) -> Result<InsertResult, Error> {
         // if pk is single column, using last_insert_id()
         // if pk is multiple columns, using where pk = values(pk)
@@ -130,7 +284,7 @@ impl DatabaseStrategy for MysqlDatabaseStrategy {
                 continue;
             }
             fields.push(to_snake_case(key));
-            values.push(value.to_string());
+            values.push(value.clone());
         }
         let q = format!(
             "INSERT INTO {} ({}) VALUES ({})",
@@ -139,11 +293,7 @@ impl DatabaseStrategy for MysqlDatabaseStrategy {
             values.iter().map(|_| "?").collect::<Vec<&str>>().join(", "),
         );
 
-        let mut query = sqlx::query(&q);
-        for value in values {
-            query = query.bind(value);
-        }
-        query.execute(&mut *tx).await?;
+        self.execute(&q, &values, Some(tx)).await?;
 
         // select section
         if pk_field_len == 1 {
@@ -152,8 +302,7 @@ impl DatabaseStrategy for MysqlDatabaseStrategy {
                 to_snake_case(&model.name),
                 pk_field_name,
             );
-            let result: AnyRow = sqlx::query(&q).fetch_one(&mut *tx).await?;
-            let instance = AnyRowJson::from(result).0;
+            let instance = self.fetch_one(&q, &[], Some(tx)).await?;
             let primary_key_field: String = pk_field.get_name();
             Ok(InsertResult {
                 instance_id: {
@@ -164,7 +313,7 @@ impl DatabaseStrategy for MysqlDatabaseStrategy {
                     instance_id.insert(primary_key_field, value.clone());
                     instance_id
                 },
-                instance,
+                instance: instance.as_object().unwrap().clone(),
             })
         } else {
             let q = format!(
@@ -172,9 +321,7 @@ impl DatabaseStrategy for MysqlDatabaseStrategy {
                 to_snake_case(&model.name),
                 generate_where_sql(obj).unwrap(),
             );
-            let query = sqlx::query(&q);
-            let result: AnyRow = query.fetch_one(&mut *tx).await?;
-            let instance = AnyRowJson::from(result).0;
+            let instance = self.fetch_one(&q, &[], Some(tx)).await?;
             Ok(InsertResult {
                 instance_id: {
                     let mut instance_id = Map::new();
@@ -193,7 +340,7 @@ impl DatabaseStrategy for MysqlDatabaseStrategy {
                     }
                     instance_id
                 },
-                instance,
+                instance: instance.as_object().unwrap().clone(),
             })
         }
     }

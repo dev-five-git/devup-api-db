@@ -67,10 +67,10 @@ export declare class Func {
   static now(): JsFunc
 }
 export declare class DevupNodeSqlPool {
-  execute(sql: string, params?: Array<string> | undefined | null, tx?: DevupNodeSqlTransaction | undefined | null): Promise<void>
-  fetchAll(sql: string, params?: Array<string> | undefined | null, tx?: DevupNodeSqlTransaction | undefined | null): Promise<Array<Record<string, any>>>
-  fetchOne(sql: string, params?: Array<string> | undefined | null, tx?: DevupNodeSqlTransaction | undefined | null): Promise<Record<string, any>>
-  fetchOptional(sql: string, params?: Array<string> | undefined | null, tx?: DevupNodeSqlTransaction | undefined | null): Promise<Record<string, any> | null>
+  execute(sql: string, params?: Array<any> | undefined | null, tx?: DevupNodeSqlTransaction | undefined | null): Promise<void>
+  fetchAll(sql: string, params?: Array<any> | undefined | null, tx?: DevupNodeSqlTransaction | undefined | null): Promise<Array<any>>
+  fetchOne(sql: string, params?: Array<any> | undefined | null, tx?: DevupNodeSqlTransaction | undefined | null): Promise<any>
+  fetchOptional(sql: string, params?: Array<any> | undefined | null, tx?: DevupNodeSqlTransaction | undefined | null): Promise<any | null>
   begin(): Promise<DevupNodeSqlTransaction>
   getCurrentRevision(): Promise<number>
   createRevision(): Promise<number>
@@ -80,6 +80,6 @@ export declare class DevupNodeSqlPool {
   setupRevision(): Promise<void>
   commit(tx: DevupNodeSqlTransaction): Promise<void>
   rollback(tx: DevupNodeSqlTransaction): Promise<void>
-  save(obj: any, tx?: DevupNodeSqlTransaction | undefined | null): Promise<void>
+  save(obj: any, tx?: DevupNodeSqlTransaction | undefined | null): Promise<any>
 }
 export declare class DevupNodeSqlTransaction { }

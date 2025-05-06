@@ -1,12 +1,10 @@
 mod migrate;
 
-use database_strategy::DatabaseStrategy;
+use database_strategy::{DatabaseStrategy, DatabaseStrategyOptions, DatabaseTransaction};
 use devup_database::{DevupSqlPool, DevupSqlPoolOptions};
-use devup_sql_json::any_row::AnyRowJson;
 use napi::bindgen_prelude::*;
 
-use serde_json::{Map, Value};
-use sqlx::{Any, Pool, Transaction, query};
+use serde_json::Value;
 
 #[macro_use]
 extern crate napi_derive;
@@ -15,8 +13,8 @@ extern crate napi_derive;
 pub struct DevupNodeSqlPoolOptions {
     pub max_connections: Option<u32>,
     pub min_connections: Option<u32>,
-    pub max_lifetime: Option<u32>,
-    pub idle_timeout: Option<u32>,
+    pub max_lifetime: Option<i64>,
+    pub idle_timeout: Option<i64>,
     pub url: String,
 }
 
@@ -33,48 +31,40 @@ pub struct DevupNodeSqlPool {
 
 #[napi]
 pub struct DevupNodeSqlTransaction {
-    inner: Transaction<'static, Any>,
+    inner: DatabaseTransaction,
 }
 
 impl DevupNodeSqlTransaction {
-    pub fn new(inner: Transaction<'static, Any>) -> Self {
+    pub fn new(inner: DatabaseTransaction) -> Self {
         Self { inner }
     }
 }
 
 #[napi]
 impl DevupNodeSqlPool {
-    pub fn new(
-        options: DevupNodeSqlPoolOptions,
-        database_strategy: Box<dyn DatabaseStrategy>,
-    ) -> Self {
+    pub fn new(database_strategy: Box<dyn DatabaseStrategy>) -> Self {
         Self {
-            inner: DevupSqlPool::new(DevupSqlPoolOptions {
-                database_strategy,
-                max_connections: options.max_connections,
-                min_connections: options.min_connections,
-                max_lifetime: options.max_lifetime,
-                idle_timeout: options.idle_timeout,
-                url: options.url,
-            }),
+            inner: DevupSqlPool::new(DevupSqlPoolOptions { database_strategy }),
         }
     }
 
-    pub async fn connect(&mut self) -> napi::Result<()> {
+    pub async fn connect(&mut self, options: DevupNodeSqlPoolOptions) -> napi::Result<()> {
         self.inner
-            .connect()
+            .connect(&DatabaseStrategyOptions {
+                max_connections: options.max_connections,
+                min_connections: options.min_connections,
+                max_lifetime: options.max_lifetime.map(|v| v as u64),
+                idle_timeout: options.idle_timeout.map(|v| v as u64),
+                url: options.url,
+            })
             .await
             .map_err(|e| napi::Error::new(napi::Status::GenericFailure, e.to_string()))?;
         Ok(())
     }
 
-    pub fn get_pool(&self) -> Option<&Pool<Any>> {
-        self.inner.get_pool()
-    }
-
-    pub async fn close_pool(&mut self) -> napi::Result<()> {
+    pub async fn close(&mut self) -> napi::Result<()> {
         self.inner
-            .close_pool()
+            .close()
             .await
             .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))?;
         Ok(())
@@ -83,27 +73,24 @@ impl DevupNodeSqlPool {
     pub async fn execute(
         &self,
         sql: String,
-        params: Option<Vec<String>>,
+        params: Option<Vec<Value>>,
         tx: Option<&mut DevupNodeSqlTransaction>,
     ) -> napi::Result<()> {
-        let mut q = query(&sql);
-        if let Some(params) = params {
-            for param in params {
-                q = q.bind(param);
-            }
-        }
-
         match tx {
-            Some(tx) => q.execute(&mut *tx.inner).await,
-            None => match self.get_pool() {
-                Some(pool) => q.execute(pool).await,
-                None => {
-                    return Err(Error::new(
-                        Status::GenericFailure,
-                        "Pool is None".to_string(),
-                    ));
-                }
-            },
+            Some(tx) => {
+                self.inner
+                    .options
+                    .database_strategy
+                    .execute(&sql, &params.unwrap_or_default(), Some(&mut tx.inner))
+                    .await
+            }
+            None => {
+                self.inner
+                    .options
+                    .database_strategy
+                    .execute(&sql, &params.unwrap_or_default(), None)
+                    .await
+            }
         }
         .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))?;
 
@@ -114,100 +101,57 @@ impl DevupNodeSqlPool {
     pub async fn fetch_all(
         &self,
         sql: String,
-        params: Option<Vec<String>>,
+        params: Option<Vec<Value>>,
         tx: Option<&mut DevupNodeSqlTransaction>,
-    ) -> napi::Result<Vec<Map<String, Value>>> {
-        let mut q = query(&sql);
-        if let Some(params) = params {
-            for param in params {
-                q = q.bind(param);
-            }
-        }
-
-        let rows = match tx {
-            Some(tx) => q.fetch_all(&mut *tx.inner).await,
-            None => match self.get_pool() {
-                Some(pool) => q.fetch_all(pool).await,
-                None => {
-                    return Err(Error::new(
-                        Status::GenericFailure,
-                        "Pool is None".to_string(),
-                    ));
-                }
-            },
-        }
-        .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))?;
-
-        let mut result = Vec::new();
-        for row in rows {
-            result.push(AnyRowJson::from(row).0);
-        }
-        Ok(result)
+    ) -> napi::Result<Vec<Value>> {
+        self.inner
+            .options
+            .database_strategy
+            .fetch_all(
+                &sql,
+                &params.unwrap_or_default(),
+                tx.map(|tx| &mut tx.inner),
+            )
+            .await
+            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))
     }
 
     #[napi]
     pub async fn fetch_one(
         &self,
         sql: String,
-        params: Option<Vec<String>>,
+        params: Option<Vec<Value>>,
         tx: Option<&mut DevupNodeSqlTransaction>,
-    ) -> napi::Result<Map<String, Value>> {
-        let mut q = query(&sql);
-        if let Some(params) = params {
-            for param in params {
-                q = q.bind(param);
-            }
-        }
-
-        Ok(AnyRowJson::from(
-            match tx {
-                Some(tx) => q.fetch_one(&mut *tx.inner).await,
-                None => match self.get_pool() {
-                    Some(pool) => q.fetch_one(pool).await,
-                    None => {
-                        return Err(Error::new(
-                            Status::GenericFailure,
-                            "Pool is None".to_string(),
-                        ));
-                    }
-                },
-            }
-            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))?,
-        )
-        .0)
+    ) -> napi::Result<Value> {
+        self.inner
+            .options
+            .database_strategy
+            .fetch_one(
+                &sql,
+                &params.unwrap_or_default(),
+                tx.map(|tx| &mut tx.inner),
+            )
+            .await
+            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))
     }
 
     #[napi]
     pub async fn fetch_optional(
         &self,
         sql: String,
-        params: Option<Vec<String>>,
+        params: Option<Vec<Value>>,
         tx: Option<&mut DevupNodeSqlTransaction>,
-    ) -> napi::Result<Option<Map<String, Value>>> {
-        let mut q = query(&sql);
-        if let Some(params) = params {
-            for param in params {
-                q = q.bind(param);
-            }
-        }
-
-        match match tx {
-            Some(tx) => q.fetch_optional(&mut *tx.inner).await,
-            None => match self.get_pool() {
-                Some(pool) => q.fetch_optional(pool).await,
-                None => {
-                    return Err(Error::new(
-                        Status::GenericFailure,
-                        "Pool is None".to_string(),
-                    ));
-                }
-            },
-        }
-        .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))?
-        {
-            Some(row) => Ok(Some(AnyRowJson::from(row).0)),
-            None => Ok(None),
-        }
+    ) -> napi::Result<Option<Value>> {
+        self.inner
+            .options
+            .database_strategy
+            .fetch_optional(
+                &sql,
+                &params.unwrap_or_default(),
+                tx.map(|tx| &mut tx.inner),
+            )
+            .await
+            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))
     }
 
     #[napi]
@@ -289,7 +233,7 @@ impl DevupNodeSqlPool {
     #[napi]
     pub async unsafe fn commit(&self, tx: &mut DevupNodeSqlTransaction) -> napi::Result<()> {
         self.inner
-            .commit(&mut *tx.inner)
+            .commit(&mut tx.inner)
             .await
             .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))
     }
@@ -297,21 +241,21 @@ impl DevupNodeSqlPool {
     #[napi]
     pub async unsafe fn rollback(&self, tx: &mut DevupNodeSqlTransaction) -> napi::Result<()> {
         self.inner
-            .rollback(&mut *tx.inner)
+            .rollback(&mut tx.inner)
             .await
             .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))
     }
 
     #[napi]
-    pub async unsafe fn save(
+    pub async fn save(
         &self,
         mut obj: Value,
         tx: Option<&mut DevupNodeSqlTransaction>,
-    ) -> napi::Result<()> {
-        self.inner
-            .save(&mut obj, tx.map(|tx| &mut *tx.inner))
+    ) -> napi::Result<Value> {
+        Ok(self
+            .inner
+            .save(&mut obj, tx.map(|tx| &mut tx.inner))
             .await
-            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))?;
-        Ok(())
+            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))?)
     }
 }

@@ -1,7 +1,7 @@
 {
   "name": "@devup-sql/sqlite",
   "version": "0.0.0",
-  "main": "index.js",
+  "main": "main.js",
   "types": "index.d.ts",
   "napi": {
     "name": "sqlite",

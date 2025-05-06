@@ -5,9 +5,11 @@ pub mod router;
 use crate::router::{AuthRouter, CrudRouter, CustomRouter, ProxyRouter, SingletonRouter};
 use once_cell::sync::Lazy;
 use schema::DevupSchema;
-use std::collections::HashMap;
-use std::error::Error;
-use std::sync::{Arc, Mutex};
+use std::{
+    collections::HashMap,
+    error::Error,
+    sync::{Arc, Mutex},
+};
 
 // Router
 static CRUD_ROUTER_MAP: Lazy<Mutex<HashMap<String, Arc<CrudRouter>>>> =

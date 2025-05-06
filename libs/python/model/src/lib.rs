@@ -1,17 +1,21 @@
 mod py_utils;
 use pyo3_stub_gen::{
-    define_stub_info_gatherer, derive::gen_stub_pyclass, derive::gen_stub_pyfunction,
+    define_stub_info_gatherer,
+    derive::{gen_stub_pyclass, gen_stub_pyfunction},
 };
 use std::sync::Mutex;
 
 use api::add_model;
-use model::DevupModel;
-use model::column::{DevupModelColumn, DevupModelColumnType, DevupModelFieldType};
+use model::{
+    DevupModel,
+    column::{DevupModelColumn, DevupModelColumnType, DevupModelFieldType},
+};
 use once_cell::sync::Lazy;
-use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyType};
-use schema::DevupSchema;
-use schema::field::DevupSchemaField;
+use pyo3::{
+    prelude::*,
+    types::{PyDict, PyType},
+};
+use schema::{DevupSchema, field::DevupSchemaField};
 use utils::collect_files;
 
 #[gen_stub_pyclass]

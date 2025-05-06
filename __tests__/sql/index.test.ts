@@ -101,13 +101,32 @@ describe.sequential('sqlite', async () => {
       await pool.migrate(nextRevision)
 
       expect(await pool.getCurrentRevision()).toBe(1)
+      const date = new Date()
       const user = User.create({
         username: 'devup',
-        createdAt: new Date(),
+        createdAt: date,
         id: 1,
         tag: '',
       })
+      expect(user).toEqual({
+        username: 'devup',
+        createdAt: date.toISOString(),
+        id: 1,
+        tag: '',
+        __devup_name: 'User',
+      })
       await pool.save(user)
+
+      expect(user).toEqual({
+        username: 'devup',
+        createdAt: date.toISOString(),
+        id: 1,
+        tag: '',
+        __devup_instance_id: {
+          id: 1,
+        },
+        __devup_name: 'User',
+      })
       expect(await pool.fetchAll('SELECT COUNT(*) as count FROM user')).toEqual(
         [
           {
@@ -117,15 +136,13 @@ describe.sequential('sqlite', async () => {
       )
       const ac = await pool.begin()
       // assign __devup_instance_id to user
-      await pool.save(
-        User.create({
-          username: 'devup',
-          createdAt: new Date(),
-          id: 3,
-          tag: '',
-        }),
-        ac,
-      )
+      const user2 = User.create({
+        username: 'devup',
+        createdAt: new Date(),
+        id: 3,
+        tag: '',
+      })
+      await pool.save(user2, ac)
 
       expect(await pool.fetchAll('SELECT COUNT(*) as count FROM user')).toEqual(
         [
@@ -143,7 +160,13 @@ describe.sequential('sqlite', async () => {
           },
         ],
       )
-      console.log(user)
+
+      const user3 = User.create({
+        username: 'devup',
+        tag: '',
+      })
+      await pool.save(user3)
+      console.log(user, user2, user3)
 
       // user.id = 100
       // await pool.save(user)

@@ -50,7 +50,7 @@ fn get_value_from_type_info(
 
 impl From<AnyQueryResult> for AnyRowJson {
     fn from(row: AnyQueryResult) -> Self {
-        let mut res = Map::new();
+        let res = Map::new();
         // for col in row.
         //     let ty = col.type_info().kind();
         //     let value = get_value_from_type_info(ty, &row, col.ordinal(), true);

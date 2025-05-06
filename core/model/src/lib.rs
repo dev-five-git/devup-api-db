@@ -21,14 +21,10 @@ pub struct DevupModel {
 static INIT: Lazy<Mutex<bool>> = Lazy::new(|| Mutex::new(false));
 
 fn get_shmem_ptr() -> Result<Shmem, ShmemError> {
-    let shmem = match ShmemConf::new()
-        .size(4096)
-        .os_id("devup_model_map")
-        .create()
-    {
+    let shmem = match ShmemConf::new().size(4096).os_id("devup_model").create() {
         Ok(m) => m,
         Err(ShmemError::MappingIdExists | ShmemError::LinkExists) => {
-            ShmemConf::new().os_id("devup_model_map").open().unwrap()
+            ShmemConf::new().os_id("devup_model").open().unwrap()
         }
         Err(e) => {
             eprintln!("Unable to create or open shmem file devup_model_map : {e}");
@@ -56,7 +52,6 @@ pub fn add_model(model: DevupModel) -> Result<(), Box<dyn std::error::Error>> {
     unsafe {
         shmem.as_slice_mut()[0..serialized.len()].copy_from_slice(&serialized);
     };
-
     Ok(())
 }
 

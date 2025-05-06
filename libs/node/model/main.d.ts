@@ -4,7 +4,7 @@ export class DevupModel {
     this: T,
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     params: {
-      [key in ExtractFieldKeys<InstanceType<T>>]: InstanceType<T>[key]
+      [key in ExtractFieldKeys<InstanceType<T>>]?: InstanceType<T>[key]
     },
   ): InstanceType<T> {
     throw new Error('Method not implemented.')

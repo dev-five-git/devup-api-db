@@ -88,7 +88,7 @@ pub fn generate_sql_result(
                 if prefix.is_empty() {
                     fields.push(name.clone());
                 } else {
-                    fields.push(format!("{}.{}", prefix, name));
+                    fields.push(format!("{prefix}.{name}"));
                 }
             }
             DevupModelFieldType::Relation(relation) => {
@@ -99,7 +99,7 @@ pub fn generate_sql_result(
                 let prefix = if prefix.is_empty() {
                     &target_model
                 } else {
-                    &format!("{}.{}", prefix, target_model)
+                    &format!("{prefix}.{target_model}")
                 };
                 let relation_fields = generate_sql_result(
                     dto_type,

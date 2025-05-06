@@ -9,7 +9,7 @@ use napi::Result;
 
 #[napi]
 pub async fn create_mysql_connection(options: DevupNodeSqlPoolOptions) -> Result<DevupNodeSqlPool> {
-  let mut pool = DevupNodeSqlPool::new(options, Box::new(MysqlDatabaseStrategy));
-  pool.connect().await?;
+  let mut pool = DevupNodeSqlPool::new(Box::new(MysqlDatabaseStrategy::default()));
+  pool.connect(options).await?;
   Ok(pool)
 }

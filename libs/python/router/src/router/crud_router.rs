@@ -1,8 +1,6 @@
 use crate::py_utils::{convert_to_route_path, get_route_path};
-use api::add_crud_router;
-use api::router::CrudRouter;
-use pyo3::prelude::*;
-use pyo3::types::PyType;
+use api::{add_crud_router, router::CrudRouter};
+use pyo3::{prelude::*, types::PyType};
 use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pyfunction};
 use std::sync::Arc;
 

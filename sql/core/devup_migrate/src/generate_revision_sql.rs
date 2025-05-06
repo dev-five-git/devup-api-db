@@ -40,7 +40,7 @@ pub fn generate_revision_action_sql(
                 );
                 if column.auto_increment {
                     if let Some(auto_increment_sql) = strategy.get_auto_increment_sql() {
-                        sql += &format!(" {}", auto_increment_sql);
+                        sql += &format!(" {auto_increment_sql}");
                     }
                 }
                 if column.primary_key {
@@ -50,7 +50,7 @@ pub fn generate_revision_action_sql(
                 if let Some(default) = &column.default {
                     match default {
                         DevupModelColumnDefault::ServerDefault(value) => {
-                            sql += &format!(" DEFAULT `{}`", value);
+                            sql += &format!(" DEFAULT `{value}`");
                         }
                         DevupModelColumnDefault::Func(value) => {
                             sql +=
@@ -79,7 +79,7 @@ pub fn generate_revision_action_sql(
         }
 
         DevupSqlRevisionAction::AddColumn { table, column } => {
-            let mut sql = "ALTER TABLE ? ADD COLUMN ?".to_string();
+            let sql = "ALTER TABLE ? ADD COLUMN ?".to_string();
             let mut params = Vec::new();
             params.push(table.clone());
             params.push(column.name.clone());
@@ -229,8 +229,7 @@ pub fn generate_revision_action_sql(
 #[cfg(test)]
 mod tests {
     use database_strategy_mysql::MysqlDatabaseStrategy;
-    use model::column::DevupModelColumn;
-    use model::column::DevupModelColumnType;
+    use model::column::{DevupModelColumn, DevupModelColumnType};
 
     use super::*;
     use crate::revision::DevupSqlRevisionAction;
@@ -270,7 +269,7 @@ mod tests {
         };
         insta::assert_debug_snapshot!(generate_revision_action_sql(
             &revision_action,
-            &(Box::new(MysqlDatabaseStrategy) as Box<dyn DatabaseStrategy>)
+            &(Box::new(MysqlDatabaseStrategy::default()) as Box<dyn DatabaseStrategy>)
         ));
     }
 }
