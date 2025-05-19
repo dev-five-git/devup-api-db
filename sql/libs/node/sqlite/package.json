@@ -20,8 +20,8 @@
   },
   "scripts": {
     "artifacts": "napi artifacts",
-    "build": "napi build --platform --release",
-    "build:debug": "napi build --platform",
+    "build": "cargo clean && napi build --platform --release",
+    "build:debug": "cargo clean && napi build --platform",
     "prepublishOnly": "napi prepublish -t npm",
     "test": "echo 'test'",
     "universal": "napi universal",

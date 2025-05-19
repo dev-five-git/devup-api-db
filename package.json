@@ -2,8 +2,8 @@
   "type": "module",
   "name": "devup-api",
   "scripts": {
-    "build": "node build.js && pnpm -r build",
-    "build:debug": "node build.js",
+    "build": "node build.js && pnpm -r --workspace-concurrency 1 build",
+    "build:debug": "node build.js && pnpm -r --workspace-concurrency 1 build:debug",
     "project:fastapi": "cd project/python/fastapi && uvicorn main:app --reload",
     "test": "cargo test && node test.js",
     "test:vitest": "vitest --run"
