@@ -20,4 +20,4 @@ schema = { path = "../../../core/schema" }
 devup_node_struct = { path = "../struct" }
 
 [build-dependencies]
-napi-build = "2.1.6"
+napi-build = "2.2.0"

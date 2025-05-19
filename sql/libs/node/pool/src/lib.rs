@@ -16,6 +16,7 @@ pub struct DevupNodeSqlPoolOptions {
     pub max_lifetime: Option<i64>,
     pub idle_timeout: Option<i64>,
     pub url: String,
+    pub revision_path: Option<String>,
 }
 
 #[napi(object)]
@@ -42,9 +43,9 @@ impl DevupNodeSqlTransaction {
 
 #[napi]
 impl DevupNodeSqlPool {
-    pub fn new(database_strategy: Box<dyn DatabaseStrategy>) -> Self {
+    pub fn new(database_strategy: Box<dyn DatabaseStrategy>, revision_path: Option<&str>) -> Self {
         Self {
-            inner: DevupSqlPool::new(DevupSqlPoolOptions { database_strategy }),
+            inner: DevupSqlPool::new(DevupSqlPoolOptions { database_strategy }, revision_path),
         }
     }
 
@@ -173,9 +174,9 @@ impl DevupNodeSqlPool {
     }
 
     #[napi]
-    pub async fn create_revision(&self) -> napi::Result<i32> {
+    pub async fn create_revision(&self, name: String, description: String) -> napi::Result<i32> {
         self.inner
-            .create_revision()
+            .create_revision(&name, &description)
             .await
             .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))
     }

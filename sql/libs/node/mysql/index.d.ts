@@ -54,6 +54,7 @@ export interface DevupNodeSqlPoolOptions {
   maxLifetime?: number
   idleTimeout?: number
   url: string
+  revisionPath?: string
 }
 export interface GenerateRevisionActionSqlWithParams {
   sql: string
@@ -73,7 +74,7 @@ export declare class DevupNodeSqlPool {
   fetchOptional(sql: string, params?: Array<any> | undefined | null, tx?: DevupNodeSqlTransaction | undefined | null): Promise<any | null>
   begin(): Promise<DevupNodeSqlTransaction>
   getCurrentRevision(): Promise<number>
-  createRevision(): Promise<number>
+  createRevision(name: string, description: string): Promise<number>
   migrate(targetRevision: number): Promise<void>
   hasRevision(): Promise<boolean>
   getRevisionSql(revision: number, isUp: boolean): Promise<Array<GenerateRevisionActionSqlWithParams>>

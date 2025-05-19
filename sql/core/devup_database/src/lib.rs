@@ -7,16 +7,18 @@ use devup_migrate::{
     generate_revision_sql::{GenerateRevisionActionSqlResult, generate_revision_action_sql},
     get_all_revisions,
     revision::DevupSqlRevision,
+    write_revision,
 };
 use inflections::case::{to_camel_case, to_snake_case};
 use model::{DevupModel, get_all_models, get_model};
 use serde_json::Value;
 
 use devup_database_diff::diff_models;
-use sqlx::{Error, Executor, Row};
+use sqlx::Error;
 
 pub struct DevupSqlPool {
     pub options: DevupSqlPoolOptions,
+    pub revision_path: Option<String>,
 }
 
 pub struct DevupSqlPoolOptions {
@@ -24,8 +26,11 @@ pub struct DevupSqlPoolOptions {
 }
 
 impl DevupSqlPool {
-    pub fn new(options: DevupSqlPoolOptions) -> Self {
-        Self { options }
+    pub fn new(options: DevupSqlPoolOptions, revision_path: Option<&str>) -> Self {
+        Self {
+            options,
+            revision_path: revision_path.map(|s| s.to_string()),
+        }
     }
 
     pub async fn connect(&mut self, options: &DatabaseStrategyOptions) -> Result<(), Error> {
@@ -50,8 +55,12 @@ impl DevupSqlPool {
             })
     }
 
-    pub async fn create_revision(&self) -> Result<i32, Box<dyn std::error::Error>> {
-        let revisions = get_all_revisions(None).await?;
+    pub async fn create_revision(
+        &self,
+        name: &str,
+        description: &str,
+    ) -> Result<i32, Box<dyn std::error::Error>> {
+        let revisions = get_all_revisions(self.revision_path.as_deref()).await?;
 
         let old_models = generate_models_from_revisions(&revisions);
         let models: Vec<DevupModel> = get_all_models()?
@@ -63,7 +72,20 @@ impl DevupSqlPool {
         if diff_version.is_empty() {
             return Err("No changes to apply".into());
         }
-        Ok(revisions.last().map_or(0, |r| r.version) + 1)
+        let next_revision = revisions.last().map_or(0, |r| r.version) + 1;
+        let revision = DevupSqlRevision {
+            version: next_revision,
+            up: diff_version,
+            // todo: add down
+            down: vec![],
+            name: name.to_string(),
+            description: description.to_string(),
+            created_at: chrono::Utc::now(),
+        };
+
+        write_revision(self.revision_path.as_deref(), &revision).await?;
+
+        Ok(next_revision)
     }
 
     pub async fn get_revision_sql(
@@ -71,7 +93,7 @@ impl DevupSqlPool {
         revision: i32,
         is_up: bool,
     ) -> Result<Vec<GenerateRevisionActionSqlResult>, Box<dyn std::error::Error>> {
-        let revisions = get_all_revisions(None).await?;
+        let revisions = get_all_revisions(self.revision_path.as_deref()).await?;
         if let Some(revision) = revisions.iter().find(|r| r.version == revision) {
             let mut result = Vec::new();
             for action in if is_up { &revision.up } else { &revision.down } {
@@ -99,7 +121,7 @@ impl DevupSqlPool {
     }
 
     pub async fn migrate(&self, target_revision: i32) -> Result<(), Box<dyn std::error::Error>> {
-        let revisions = get_all_revisions(None).await?;
+        let revisions = get_all_revisions(self.revision_path.as_deref()).await?;
 
         if target_revision == 1 && revisions.is_empty() {
             let old_models = generate_models_from_revisions(&revisions);
@@ -168,7 +190,7 @@ impl DevupSqlPool {
 
         let mut tmp_revisions: Vec<DevupSqlRevision> = vec![];
         for revision in revisions {
-            if revision.version <= target_max_revision && revision.version >= target_min_revision {
+            if revision.version <= target_max_revision && revision.version > target_min_revision {
                 tmp_revisions.push(revision);
             }
         }

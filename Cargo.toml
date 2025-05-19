@@ -10,7 +10,9 @@ members = [
     "libs/node/model",
 ]
 
-
 [profile.release]
 lto = true
 strip = "symbols"
+
+[profile.dev]
+opt-level = 1

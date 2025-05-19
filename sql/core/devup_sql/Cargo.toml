@@ -7,4 +7,4 @@ edition = "2024"
 api-option = { path = "../../../core/api-option" }
 model = { path = "../../../core/model" }
 serde_json = "1.0.140"
-sqlx = { version = "0.8.1", features = ["any"] }
+sqlx = { version = "0.8.5", features = ["any"] }

@@ -11,7 +11,10 @@ use napi::Result;
 pub async fn create_sqlite_connection(
   options: DevupNodeSqlPoolOptions,
 ) -> Result<DevupNodeSqlPool> {
-  let mut pool = DevupNodeSqlPool::new(Box::new(SqliteDatabaseStrategy::default()));
+  let mut pool = DevupNodeSqlPool::new(
+    Box::new(SqliteDatabaseStrategy::default()),
+    options.revision_path.as_deref(),
+  );
   pool.connect(options).await?;
   Ok(pool)
 }

@@ -1,7 +1,5 @@
-use model::{DevupModel, add_model, get_all_models, get_model};
+use model::{DevupModel, add_model};
 use napi::{Env, JsFunction, JsObject, JsString, bindgen_prelude::*};
-
-use crate::utils::console_dir;
 
 /// Model decorator
 #[napi(js_name = "Model")]
@@ -12,16 +10,12 @@ pub fn model(env: Env, name: Option<String>) -> Result<JsFunction> {
     let get_metadata: JsFunction = reflect.get_named_property("getMetadata")?;
     let cls: JsObject = ctx.get(0)?;
     let model_name: JsString = cls.get_named_property("name")?;
-    let model_name = name.clone().unwrap_or_else(|| {
-      model_name
-        .into_utf8()
-        .unwrap()
-        .as_str()
-        .unwrap()
-        .to_string()
-    });
+    let model_name = match name.clone() {
+      Some(name) => name,
+      None => model_name.into_utf8()?.as_str()?.to_string(),
+    };
 
-    let model = DevupModel {
+    add_model(DevupModel {
       name: model_name.clone(),
       fields: ctx.env.from_js_value(get_metadata.call(
         None,
@@ -30,10 +24,9 @@ pub fn model(env: Env, name: Option<String>) -> Result<JsFunction> {
           &cls.into_unknown(),
         ],
       )?)?,
-    };
-    add_model(model).map_err(|e| napi::Error::from_reason(e.to_string()))?;
+    })
+    .map_err(|e| napi::Error::from_reason(e.to_string()))?;
 
-    get_all_models().unwrap();
     Ok(ctx.env.get_undefined())
   })
 }

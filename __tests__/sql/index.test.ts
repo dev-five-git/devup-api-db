@@ -1,6 +1,6 @@
 import 'reflect-metadata'
 
-import { existsSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs'
 
 import {
   Column,
@@ -15,8 +15,13 @@ describe.sequential('sqlite', async () => {
     unlinkSync('./test.db')
   }
   writeFileSync('./test.db', '')
+
+  if (existsSync('./test-index-revisions')) {
+    rmdirSync('./test-index-revisions', { recursive: true })
+  }
   const pool = await createSqliteConnection({
     url: 'sqlite:./test.db',
+    revisionPath: './test-index-revisions',
   })
   it.each([
     ['SELECT 1 as value', { value: 1 }],
@@ -87,7 +92,7 @@ describe.sequential('sqlite', async () => {
       // get current revision
       expect(await pool.getCurrentRevision()).toBe(0)
       // create revision
-      const nextRevision = await pool.createRevision()
+      const nextRevision = await pool.createRevision('First', 'First revision')
       expect(nextRevision).toBe(1)
       const revisionSql = await pool.getRevisionSql(nextRevision, true)
       expect(revisionSql).toEqual([

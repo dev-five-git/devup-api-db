@@ -1,3 +1,20 @@
+
+# Devup API
+
+## Command
+
+
+### Release Build
+```
+pnpm build
+```
+
+### Test
+```
+pnpm build:debug && pnpm test
+```
+
+
 ```mermaid
 graph TD
 ;

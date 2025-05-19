@@ -11,3 +11,4 @@ model = { path = "../../../core/model" }
 database_strategy = { path = "../database_strategy" }
 serde_json = "1.0.140"
 inflections = "1.1.1"
+chrono = "0.4"

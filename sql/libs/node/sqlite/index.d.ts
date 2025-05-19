@@ -54,6 +54,7 @@ export interface DevupNodeSqlPoolOptions {
   maxLifetime?: number
   idleTimeout?: number
   url: string
+  revisionPath?: string
 }
 export interface GenerateRevisionActionSqlWithParams {
   sql: string
@@ -63,21 +64,23 @@ export declare function createSqliteConnection(options: DevupNodeSqlPoolOptions)
 export type JsFunc = Func
 export declare class Func {
   value: string
+  static new(value: string): JsFunc
+  static now(): JsFunc
 }
 export declare class DevupNodeSqlPool {
-  execute(sql: string, params?: Array<string> | undefined | null, tx?: DevupNodeSqlTransaction | undefined | null): Promise<void>
-  fetchAll(sql: string, params?: Array<string> | undefined | null, tx?: DevupNodeSqlTransaction | undefined | null): Promise<Array<Record<string, any>>>
-  fetchOne(sql: string, params?: Array<string> | undefined | null, tx?: DevupNodeSqlTransaction | undefined | null): Promise<Record<string, any>>
-  fetchOptional(sql: string, params?: Array<string> | undefined | null, tx?: DevupNodeSqlTransaction | undefined | null): Promise<Record<string, any> | null>
+  execute(sql: string, params?: Array<any> | undefined | null, tx?: DevupNodeSqlTransaction | undefined | null): Promise<void>
+  fetchAll(sql: string, params?: Array<any> | undefined | null, tx?: DevupNodeSqlTransaction | undefined | null): Promise<Array<any>>
+  fetchOne(sql: string, params?: Array<any> | undefined | null, tx?: DevupNodeSqlTransaction | undefined | null): Promise<any>
+  fetchOptional(sql: string, params?: Array<any> | undefined | null, tx?: DevupNodeSqlTransaction | undefined | null): Promise<any | null>
   begin(): Promise<DevupNodeSqlTransaction>
   getCurrentRevision(): Promise<number>
-  createRevision(): Promise<number>
+  createRevision(name: string, description: string): Promise<number>
   migrate(targetRevision: number): Promise<void>
   hasRevision(): Promise<boolean>
   getRevisionSql(revision: number, isUp: boolean): Promise<Array<GenerateRevisionActionSqlWithParams>>
   setupRevision(): Promise<void>
   commit(tx: DevupNodeSqlTransaction): Promise<void>
   rollback(tx: DevupNodeSqlTransaction): Promise<void>
-  save(obj: any, tx?: DevupNodeSqlTransaction | undefined | null): Promise<void>
+  save(obj: any, tx?: DevupNodeSqlTransaction | undefined | null): Promise<any>
 }
 export declare class DevupNodeSqlTransaction { }
