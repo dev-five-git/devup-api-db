@@ -64,7 +64,7 @@ impl DevupSqlPool {
 
         let old_models = generate_models_from_revisions(&revisions);
         let models: Vec<DevupModel> = get_all_models()?
-            .iter()
+            .into_iter()
             .map(|m| m.as_ref().clone())
             .collect();
 
@@ -95,26 +95,22 @@ impl DevupSqlPool {
     ) -> Result<Vec<GenerateRevisionActionSqlResult>, Box<dyn std::error::Error>> {
         let revisions = get_all_revisions(self.revision_path.as_deref()).await?;
         if let Some(revision) = revisions.iter().find(|r| r.version == revision) {
-            let mut result = Vec::new();
-            for action in if is_up { &revision.up } else { &revision.down } {
-                let sql = generate_revision_action_sql(action, &self.options.database_strategy);
-                result.push(sql);
-            }
-            Ok(result)
+            Ok(if is_up { &revision.up } else { &revision.down }
+                .into_iter()
+                .map(|a| generate_revision_action_sql(a, &self.options.database_strategy))
+                .collect())
         } else if is_up && revisions.len() as i32 + 1 == revision {
             let old_models = generate_models_from_revisions(&revisions);
             let models: Vec<DevupModel> = get_all_models()?
-                .iter()
+                .into_iter()
                 .map(|m| m.as_ref().clone())
                 .collect();
 
             let diff_version = diff_models(&old_models, &models);
-            let mut result = Vec::new();
-            for action in diff_version {
-                let sql = generate_revision_action_sql(&action, &self.options.database_strategy);
-                result.push(sql);
-            }
-            Ok(result)
+            Ok(diff_version
+                .into_iter()
+                .map(|a| generate_revision_action_sql(&a, &self.options.database_strategy))
+                .collect())
         } else {
             Err("Revision not found".into())
         }
@@ -126,7 +122,7 @@ impl DevupSqlPool {
         if target_revision == 1 && revisions.is_empty() {
             let old_models = generate_models_from_revisions(&revisions);
             let models: Vec<DevupModel> = get_all_models()?
-                .iter()
+                .into_iter()
                 .map(|m| m.as_ref().clone())
                 .collect();
             let diff_version = diff_models(&old_models, &models);
@@ -216,7 +212,7 @@ impl DevupSqlPool {
                             &action.sql,
                             &action
                                 .params
-                                .iter()
+                                .into_iter()
                                 .map(|p| p.to_string().into())
                                 .collect::<Vec<Value>>(),
                             Some(&mut tx),
@@ -289,119 +285,140 @@ impl DevupSqlPool {
         let mut obj = obj.clone();
         let model_name = obj
             .get("__devup_name")
-            .ok_or(Error::ColumnNotFound("__devup_name".to_string()))?
-            .as_str()
+            .and_then(Value::as_str)
             .ok_or(Error::ColumnNotFound("__devup_name".to_string()))?;
 
         let instance_id = obj
             .get("__devup_instance_id".to_string())
-            .and_then(|v| v.as_object());
-        let mut keys = Vec::new();
-        let mut values = Vec::new();
+            .and_then(Value::as_object);
+        let mut keys = vec![];
+        let mut values = vec![];
 
         for (key, value) in obj
             .as_object()
             .ok_or(Error::ColumnNotFound("__devup_name".to_string()))?
-            .iter()
         {
             if key.starts_with("__devup_") {
                 continue;
             }
-            if let Some(value) = value.as_str() {
-                keys.push(to_snake_case(key));
-                values.push(value.to_string());
-            } else {
-                keys.push(to_snake_case(key));
-                values.push(value.to_string());
-            }
-        }
 
-        let result = match instance_id {
-            None => match tx {
-                Some(tx) => {
+            keys.push(to_snake_case(key));
+            values.push(if let Some(value) = value.as_str() {
+                value.to_string()
+            } else {
+                value.to_string()
+            });
+        }
+        let is_tx = tx.is_some();
+        let tx = match tx {
+            Some(tx) => tx,
+            None => &mut self.begin().await?,
+        };
+
+        let result = match match instance_id {
+            None => self
+                .options
+                .database_strategy
+                .insert_sql_and_return_instance(
+                    get_model(model_name).map_err(|e| Error::Protocol(e.to_string()))?,
+                    &obj,
+                    tx,
+                )
+                .await
+                .map_err(|e| Error::Protocol(format!("Insert Error {}", e))),
+            Some(instance_id) => {
+                self.options
+                    .database_strategy
+                    .update_sql(
+                        get_model(model_name).map_err(|e| Error::Protocol(e.to_string()))?,
+                        instance_id,
+                        &obj,
+                        tx,
+                    )
+                    .await
+            }
+        } {
+            Ok(result) => {
+                if !is_tx {
                     self.options
                         .database_strategy
-                        .insert_sql_and_return_instance(
-                            get_model(model_name)
-                                .map_err(|e| Error::ColumnNotFound(e.to_string()))?,
-                            &obj,
-                            tx,
-                        )
-                        .await?
-                }
-                None => {
-                    let mut tx = self.begin().await?;
-                    match self
-                        .options
-                        .database_strategy
-                        .insert_sql_and_return_instance(
-                            get_model(model_name)
-                                .map_err(|e| Error::ColumnNotFound(e.to_string()))?,
-                            &obj,
-                            &mut tx,
-                        )
+                        .commit(tx)
                         .await
-                    {
-                        Ok(result) => {
-                            self.options.database_strategy.commit(&mut tx).await?;
-                            result
-                        }
-                        Err(e) => {
-                            self.options.database_strategy.rollback(&mut tx).await?;
-                            return Err(e);
-                        }
-                    }
+                        .map_err(|e| Error::Protocol(format!("Commit Error {}", e)))?;
                 }
-            },
-            Some(instance_id) => match tx {
-                Some(tx) => {
+                result
+            }
+            Err(er) => {
+                if !is_tx {
                     self.options
                         .database_strategy
-                        .insert_sql_and_return_instance(
-                            get_model(model_name)
-                                .map_err(|e| Error::ColumnNotFound(e.to_string()))?,
-                            &obj,
-                            tx,
-                        )
-                        .await?
-                }
-                None => {
-                    let mut tx = self.begin().await?;
-                    match self
-                        .options
-                        .database_strategy
-                        .insert_sql_and_return_instance(
-                            get_model(model_name)
-                                .map_err(|e| Error::ColumnNotFound(e.to_string()))?,
-                            &obj,
-                            &mut tx,
-                        )
+                        .rollback(tx)
                         .await
-                    {
-                        Ok(result) => {
-                            self.options.database_strategy.commit(&mut tx).await?;
-                            result
-                        }
-                        Err(e) => {
-                            self.options.database_strategy.rollback(&mut tx).await?;
-                            return Err(e);
-                        }
-                    }
+                        .map_err(|e| Error::Protocol(format!("Rollback Error {} {}", er, e)))?;
                 }
-            },
+                return Err(er);
+            }
         };
         let obj_mut = obj
             .as_object_mut()
             .ok_or(Error::ColumnNotFound("__devup_instance_id".to_string()))?;
         result.instance.iter().for_each(|(key, value)| {
-            if let Some(value) = value.as_str() {
-                obj_mut.insert(to_camel_case(key), value.to_string().into());
-            } else {
-                obj_mut.insert(to_camel_case(key), value.clone());
-            }
+            obj_mut.insert(
+                to_camel_case(key),
+                if let Some(value) = value.as_str() {
+                    value.to_string().into()
+                } else {
+                    value.clone()
+                },
+            );
         });
         obj_mut.insert("__devup_instance_id".to_string(), result.instance_id.into());
 
         Ok(obj.into())
+    }
+
+    pub async fn delete(
+        &self,
+        obj: &Value,
+        tx: Option<&mut DatabaseTransaction>,
+    ) -> Result<(), Error> {
+        let model_name = obj
+            .get("__devup_name")
+            .and_then(Value::as_str)
+            .ok_or(Error::ColumnNotFound("__devup_name".to_string()))?;
+        let instance_id = obj
+            .get("__devup_instance_id".to_string())
+            .and_then(Value::as_object)
+            .ok_or(Error::ColumnNotFound("__devup_instance_id".to_string()))?;
+
+        let is_tx = tx.is_some();
+        let tx = match tx {
+            Some(tx) => tx,
+            None => &mut self.begin().await?,
+        };
+
+        match self
+            .options
+            .database_strategy
+            .delete_sql(
+                get_model(model_name).map_err(|e| Error::Protocol(e.to_string()))?,
+                instance_id,
+                tx,
+            )
+            .await
+        {
+            Ok(_) => {
+                if !is_tx {
+                    self.options.database_strategy.commit(tx).await?;
+                }
+                Ok(())
+            }
+            Err(e) => {
+                if !is_tx {
+                    self.options.database_strategy.rollback(tx).await?;
+                }
+                Err(e)
+            }
+        }
     }
 }

@@ -1,6 +1,6 @@
 import 'reflect-metadata'
 
-import { existsSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 
 import {
   Column,
@@ -17,7 +17,7 @@ describe.sequential('sqlite', async () => {
   writeFileSync('./test.db', '')
 
   if (existsSync('./test-index-revisions')) {
-    rmdirSync('./test-index-revisions', { recursive: true })
+    rmSync('./test-index-revisions', { recursive: true })
   }
   const pool = await createSqliteConnection({
     url: 'sqlite:./test.db',
@@ -171,40 +171,64 @@ describe.sequential('sqlite', async () => {
         tag: '',
       })
       await pool.save(user3)
-      console.log(user, user2, user3)
 
-      // user.id = 100
-      // await pool.save(user)
-      // expect(await pool.fetchAll('SELECT COUNT(*) as count FROM user')).toEqual(
-      //   [
-      //     {
-      //       count: 2,
-      //     },
-      //   ],
-      // )
-      // await user.save()
+      expect(await pool.fetchAll('SELECT COUNT(*) as count FROM user')).toEqual(
+        [
+          {
+            count: 3,
+          },
+        ],
+      )
 
-      // const user2 = new User()
+      user3.username = 'User3'
+      await pool.save(user3)
 
-      // const user = await User.findById(1)
-      // expect(user?.username).toEqual('devup')
+      expect(
+        await pool.fetchAll(
+          'SELECT COUNT(*) as count FROM user WHERE username = "User3"',
+        ),
+      ).toEqual([
+        {
+          count: 1,
+        },
+      ])
 
-      // const user = await User.findOne({
-      //   filter: {},
-      // })
+      await pool.delete(user3)
 
-      // const users = await User.findAll({
-      //   filter: {
-      //     username: 'devup',
-      //   },
-      //   limit: 10,
-      //   offset: 0,
-      //   order: {
-      //     id: 'ASC',
-      //   },
-      // })
+      expect(await pool.fetchAll('SELECT COUNT(*) as count FROM user')).toEqual(
+        [
+          {
+            count: 2,
+          },
+        ],
+      )
 
-      expect(0).toEqual(0)
+      await expect(
+        pool.transaction(async (ac) => {
+          await pool.delete(user2, ac)
+          throw new Error('test')
+        }),
+      ).rejects.toThrow('test')
+
+      expect(await pool.fetchAll('SELECT COUNT(*) as count FROM user')).toEqual(
+        [
+          {
+            count: 2,
+          },
+        ],
+      )
+
+      await pool.transaction(async (ac) => {
+        await pool.delete(user2, ac)
+        await pool.delete(user, ac)
+      })
+      expect(await pool.fetchAll('SELECT COUNT(*) as count FROM user')).toEqual(
+        [
+          {
+            count: 0,
+          },
+        ],
+      )
     })
   })
 })

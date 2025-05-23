@@ -2,15 +2,15 @@ use std::{sync::Arc, time::Duration};
 
 use async_trait::async_trait;
 use database_strategy::{
-    DatabaseStrategy, DatabaseStrategyOptions, DatabaseTransaction, InsertResult, QueryParams,
+    DatabaseStrategy, DatabaseStrategyOptions, DatabaseTransaction, QueryParams, SqlResult,
 };
-use devup_sql::where_query::generate_where_sql;
 use inflections::case::to_snake_case;
 use model::{
     DevupModel, DevupModelFieldType,
     column::{DevupModelColumn, DevupModelColumnType},
 };
 use serde_json::{Map, Value};
+use sql_utils::generate_where_sql;
 use sqlx::{MySql, TransactionManager};
 
 use sqlx::{
@@ -42,9 +42,7 @@ impl DatabaseStrategy for MysqlDatabaseStrategy {
             pool = pool.idle_timeout(Duration::from_secs(idle_timeout));
         }
 
-        let pool = pool.connect(&options.url).await?;
-
-        self.pool = Some(pool);
+        self.pool = Some(pool.connect(&options.url).await?);
         Ok(())
     }
 
@@ -257,7 +255,7 @@ impl DatabaseStrategy for MysqlDatabaseStrategy {
         model: Arc<DevupModel>,
         obj: &Value,
         tx: &mut DatabaseTransaction,
-    ) -> Result<InsertResult, Error> {
+    ) -> Result<SqlResult, Error> {
         // if pk is single column, using last_insert_id()
         // if pk is multiple columns, using where pk = values(pk)
         let pk_field = model
@@ -304,7 +302,7 @@ impl DatabaseStrategy for MysqlDatabaseStrategy {
             );
             let instance = self.fetch_one(&q, &[], Some(tx)).await?;
             let primary_key_field: String = pk_field.get_name();
-            Ok(InsertResult {
+            Ok(SqlResult {
                 instance_id: {
                     let mut instance_id = Map::new();
                     let value = instance
@@ -322,7 +320,7 @@ impl DatabaseStrategy for MysqlDatabaseStrategy {
                 generate_where_sql(obj).unwrap(),
             );
             let instance = self.fetch_one(&q, &[], Some(tx)).await?;
-            Ok(InsertResult {
+            Ok(SqlResult {
                 instance_id: {
                     let mut instance_id = Map::new();
                     for field in &model.fields {
@@ -343,5 +341,64 @@ impl DatabaseStrategy for MysqlDatabaseStrategy {
                 instance: instance.as_object().unwrap().clone(),
             })
         }
+    }
+
+    async fn update_sql(
+        &self,
+        model: Arc<DevupModel>,
+        instance_id: &Map<String, Value>,
+        obj: &Value,
+        tx: &mut DatabaseTransaction,
+    ) -> Result<SqlResult, Error> {
+        let mut fields = Vec::new();
+        let mut values = Vec::new();
+        for (key, value) in obj
+            .as_object()
+            .ok_or(Error::Protocol("Wrong object".to_string()))?
+            .iter()
+        {
+            if key.starts_with("__devup_") {
+                continue;
+            }
+            fields.push(to_snake_case(key));
+            values.push(value.clone());
+        }
+        let q = format!(
+            "UPDATE {} SET {} WHERE {}",
+            to_snake_case(&model.name),
+            model
+                .fields
+                .iter()
+                .filter_map(|field| {
+                    if let DevupModelFieldType::Column(column) = field {
+                        Some(format!("{} = ?", to_snake_case(&column.name)))
+                    } else {
+                        None
+                    }
+                })
+                .collect::<Vec<String>>()
+                .join(", "),
+            generate_where_sql(&Value::Object(instance_id.clone()))?
+        );
+        self.execute(&q, &values, Some(tx)).await?;
+        Ok(SqlResult {
+            instance_id: instance_id.clone(),
+            instance: obj.as_object().unwrap().clone(),
+        })
+    }
+
+    async fn delete_sql(
+        &self,
+        model: Arc<DevupModel>,
+        instance_id: &Map<String, Value>,
+        tx: &mut DatabaseTransaction,
+    ) -> Result<(), Error> {
+        let q = format!(
+            "DELETE FROM {} WHERE {}",
+            to_snake_case(&model.name),
+            generate_where_sql(&Value::Object(instance_id.clone()))?
+        );
+        self.execute(&q, &[], Some(tx)).await?;
+        Ok(())
     }
 }

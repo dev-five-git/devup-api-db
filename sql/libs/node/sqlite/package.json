@@ -2,7 +2,7 @@
   "name": "@devup-sql/sqlite",
   "version": "0.0.0",
   "main": "main.js",
-  "types": "index.d.ts",
+  "types": "main.d.ts",
   "napi": {
     "name": "sqlite",
     "triples": {}
@@ -20,8 +20,9 @@
   },
   "scripts": {
     "artifacts": "napi artifacts",
-    "build": "cargo clean && napi build --platform --release",
+    "build:release": "cargo clean && napi build --platform --release",
     "build:debug": "cargo clean && napi build --platform",
+    "build": "napi build --platform",
     "prepublishOnly": "napi prepublish -t npm",
     "test": "echo 'test'",
     "universal": "napi universal",

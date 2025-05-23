@@ -13,7 +13,7 @@ napi = { version = "2.16.17", default-features = false, features = [
     "tokio_rt",
 ] }
 napi-derive = "2.16.13"
-sqlx = { version = "0.8.5", features = ["mysql"] }
+sqlx = { version = "0.8.6", features = ["mysql"] }
 database_strategy_mysql = { path = "../../../core/database_strategy_mysql" }
 
 [build-dependencies]

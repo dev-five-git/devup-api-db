@@ -1,4 +1,3 @@
-pub mod where_query;
 use std::collections::HashMap;
 
 use api_option::{DevupApiOption, DtoType};

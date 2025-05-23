@@ -1,5 +1,7 @@
 mod migrate;
 
+use core::fmt;
+
 use database_strategy::{DatabaseStrategy, DatabaseStrategyOptions, DatabaseTransaction};
 use devup_database::{DevupSqlPool, DevupSqlPoolOptions};
 use napi::bindgen_prelude::*;
@@ -59,15 +61,12 @@ impl DevupNodeSqlPool {
                 url: options.url,
             })
             .await
-            .map_err(|e| napi::Error::new(napi::Status::GenericFailure, e.to_string()))?;
+            .map_err(to_napi_error)?;
         Ok(())
     }
 
     pub async fn close(&mut self) -> napi::Result<()> {
-        self.inner
-            .close()
-            .await
-            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))?;
+        self.inner.close().await.map_err(to_napi_error)?;
         Ok(())
     }
     #[napi]
@@ -93,7 +92,7 @@ impl DevupNodeSqlPool {
                     .await
             }
         }
-        .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))?;
+        .map_err(to_napi_error)?;
 
         Ok(())
     }
@@ -114,7 +113,7 @@ impl DevupNodeSqlPool {
                 tx.map(|tx| &mut tx.inner),
             )
             .await
-            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))
+            .map_err(to_napi_error)
     }
 
     #[napi]
@@ -133,7 +132,7 @@ impl DevupNodeSqlPool {
                 tx.map(|tx| &mut tx.inner),
             )
             .await
-            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))
+            .map_err(to_napi_error)
     }
 
     #[napi]
@@ -158,10 +157,7 @@ impl DevupNodeSqlPool {
     #[napi]
     pub async fn begin(&self) -> napi::Result<DevupNodeSqlTransaction> {
         Ok(DevupNodeSqlTransaction::new(
-            self.inner
-                .begin()
-                .await
-                .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))?,
+            self.inner.begin().await.map_err(to_napi_error)?,
         ))
     }
 
@@ -170,7 +166,7 @@ impl DevupNodeSqlPool {
         self.inner
             .get_current_revision()
             .await
-            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))
+            .map_err(to_napi_error)
     }
 
     #[napi]
@@ -178,7 +174,7 @@ impl DevupNodeSqlPool {
         self.inner
             .create_revision(&name, &description)
             .await
-            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))
+            .map_err(to_napi_error)
     }
 
     #[napi]
@@ -186,15 +182,12 @@ impl DevupNodeSqlPool {
         self.inner
             .migrate(target_revision)
             .await
-            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))
+            .map_err(to_napi_error)
     }
 
     #[napi]
     pub async fn has_revision(&self) -> napi::Result<bool> {
-        self.inner
-            .has_revision()
-            .await
-            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))
+        self.inner.has_revision().await.map_err(to_napi_error)
     }
 
     #[napi]
@@ -206,7 +199,7 @@ impl DevupNodeSqlPool {
         self.inner
             .get_revision_sql(revision, is_up)
             .await
-            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))
+            .map_err(to_napi_error)
             .map(|result| {
                 result
                     .iter()
@@ -225,10 +218,7 @@ impl DevupNodeSqlPool {
 
     #[napi]
     pub async fn setup_revision(&self) -> napi::Result<()> {
-        self.inner
-            .setup_revision()
-            .await
-            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))
+        self.inner.setup_revision().await.map_err(to_napi_error)
     }
 
     #[napi]
@@ -236,7 +226,7 @@ impl DevupNodeSqlPool {
         self.inner
             .commit(&mut tx.inner)
             .await
-            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))
+            .map_err(to_napi_error)
     }
 
     #[napi]
@@ -244,7 +234,7 @@ impl DevupNodeSqlPool {
         self.inner
             .rollback(&mut tx.inner)
             .await
-            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))
+            .map_err(to_napi_error)
     }
 
     #[napi]
@@ -257,6 +247,23 @@ impl DevupNodeSqlPool {
             .inner
             .save(&mut obj, tx.map(|tx| &mut tx.inner))
             .await
-            .map_err(|e| Error::new(Status::GenericFailure, e.to_string()))?)
+            .map_err(to_napi_error)?)
     }
+
+    #[napi]
+    pub async fn delete(
+        &self,
+        obj: Value,
+        tx: Option<&mut DevupNodeSqlTransaction>,
+    ) -> napi::Result<()> {
+        Ok(self
+            .inner
+            .delete(&obj, tx.map(|tx| &mut tx.inner))
+            .await
+            .map_err(to_napi_error)?)
+    }
+}
+
+fn to_napi_error<T: fmt::Display>(e: T) -> napi::Error {
+    return napi::Error::new(napi::Status::GenericFailure, e.to_string());
 }

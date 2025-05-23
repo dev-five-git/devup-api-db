@@ -2,8 +2,8 @@ use devup_migrate::revision::DevupSqlRevisionAction;
 use model::{DevupModel, DevupModelFieldType, column::DevupModelColumn};
 
 pub fn diff_models(
-    old_models: &Vec<DevupModel>,
-    new_models: &Vec<DevupModel>,
+    old_models: &[DevupModel],
+    new_models: &[DevupModel],
 ) -> Vec<DevupSqlRevisionAction> {
     let mut revisions = Vec::new();
 

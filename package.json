@@ -4,6 +4,7 @@
   "scripts": {
     "build": "node build.js && pnpm -r --workspace-concurrency 1 build",
     "build:debug": "node build.js && pnpm -r --workspace-concurrency 1 build:debug",
+    "build:sqlite": "pnpm -F sqlite build",
     "project:fastapi": "cd project/python/fastapi && uvicorn main:app --reload",
     "test": "cargo test && node test.js",
     "test:vitest": "vitest --run"
@@ -13,15 +14,15 @@
     "@devup-sql/postgres": "workspace:*",
     "@devup-sql/mysql": "workspace:*",
     "@devup-api/model": "workspace:*",
-    "@types/node": "^22.15.19",
+    "@types/node": "^22.15.21",
     "eslint": "^9.27.0",
     "eslint-plugin-devup": "^2.0.5",
     "reflect-metadata": "^0.2.2",
     "tree-kill": "^1.2.2",
     "typescript": "^5.8.3",
-    "vitest": "^3.1.3",
+    "vitest": "^3.1.4",
     "wait-on": "^8.0.3",
-    "@vitejs/plugin-react-swc": "^3.9.0"
+    "@vitejs/plugin-react-swc": "^3.10.0"
   },
   "packageManager": "pnpm@10.11.0"
 }

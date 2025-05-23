@@ -82,5 +82,6 @@ export declare class DevupNodeSqlPool {
   commit(tx: DevupNodeSqlTransaction): Promise<void>
   rollback(tx: DevupNodeSqlTransaction): Promise<void>
   save(obj: any, tx?: DevupNodeSqlTransaction | undefined | null): Promise<any>
+  delete(obj: any, tx?: DevupNodeSqlTransaction | undefined | null): Promise<void>
 }
 export declare class DevupNodeSqlTransaction { }

@@ -29,8 +29,7 @@ fn get_shmem_ptr() -> Result<Shmem, ShmemError> {
         Ok(m) => m,
         Err(ShmemError::MappingIdExists | ShmemError::LinkExists) => ShmemConf::new()
             .os_id(format!("devup_model_{pid}"))
-            .open()
-            .unwrap(),
+            .open()?,
         Err(e) => {
             eprintln!("Unable to create or open shmem file devup_model: {e}");
             return Err(e);
@@ -57,9 +56,7 @@ pub fn get_model(name: &str) -> Result<Arc<DevupModel>, Box<dyn std::error::Erro
     let data: (HashMap<String, Arc<DevupModel>>, usize) =
         bincode::decode_from_slice(unsafe { shmem.as_slice() }, config::standard())?;
 
-    let model = data.0.get(name).cloned().ok_or("Model not found")?;
-
-    Ok(model)
+    Ok(data.0.get(name).cloned().ok_or("Model not found")?)
 }
 
 pub fn get_all_models() -> Result<Vec<Arc<DevupModel>>, Box<dyn std::error::Error>> {

@@ -4,18 +4,14 @@
 module.exports=require('./index')
 class DevupModel{
     constructor(data){
-        if(data){
-            createModelInstance(this, data)
-        }
+        if(data)createModelInstance(this, data)
     }
-
     static create(data){
         return createModelInstance(new this(), data)
     }
 }
 
 module.exports.DevupModel=DevupModel
-
 
 function createModelInstance(obj, data){
     obj.__devup_name = obj.constructor.name

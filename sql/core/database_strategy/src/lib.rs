@@ -11,7 +11,7 @@ pub enum QueryParams {
 }
 
 #[derive(Debug)]
-pub struct InsertResult {
+pub struct SqlResult {
     pub instance: Map<String, Value>,
     pub instance_id: Map<String, Value>,
 }
@@ -72,10 +72,26 @@ pub trait DatabaseStrategy: Send + Sync {
     fn get_query_params(&self) -> QueryParams;
     fn get_auto_increment_sql(&self) -> Option<String>;
     fn get_default_function_sql(&self, default: &str) -> String;
+
     async fn insert_sql_and_return_instance(
         &self,
         model: Arc<DevupModel>,
         obj: &Value,
         tx: &mut DatabaseTransaction,
-    ) -> Result<InsertResult, Error>;
+    ) -> Result<SqlResult, Error>;
+
+    async fn update_sql(
+        &self,
+        model: Arc<DevupModel>,
+        instance_id: &Map<String, Value>,
+        obj: &Value,
+        tx: &mut DatabaseTransaction,
+    ) -> Result<SqlResult, Error>;
+
+    async fn delete_sql(
+        &self,
+        model: Arc<DevupModel>,
+        instance_id: &Map<String, Value>,
+        tx: &mut DatabaseTransaction,
+    ) -> Result<(), Error>;
 }

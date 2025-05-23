@@ -1,6 +1,6 @@
 import 'reflect-metadata'
 
-import { existsSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 
 import {
   Column,
@@ -16,9 +16,8 @@ describe.sequential('sqlite', async () => {
   }
   writeFileSync('./migrate.db', '')
   if (existsSync('./test-migrate-revisions')) {
-    rmdirSync('./test-migrate-revisions', { recursive: true })
+    rmSync('./test-migrate-revisions', { recursive: true })
   }
-
   const pool = await createSqliteConnection({
     url: 'sqlite:./migrate.db',
     revisionPath: './test-migrate-revisions',
@@ -26,6 +25,7 @@ describe.sequential('sqlite', async () => {
   describe('migrate', () => {
     it('test', async () => {
       @Model()
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       class User extends DevupModel {
         @Column({
           name: 'id',
@@ -81,6 +81,7 @@ describe.sequential('sqlite', async () => {
       }
 
       @Model()
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       class Setting extends DevupModel {
         @Column({
           name: 'id',

@@ -2,7 +2,7 @@ use std::{sync::Arc, time::Duration};
 
 use async_trait::async_trait;
 use database_strategy::{
-    DatabaseStrategy, DatabaseStrategyOptions, DatabaseTransaction, InsertResult, QueryParams,
+    DatabaseStrategy, DatabaseStrategyOptions, DatabaseTransaction, QueryParams, SqlResult,
 };
 use inflections::case::to_snake_case;
 use model::{
@@ -10,12 +10,11 @@ use model::{
     column::{DevupModelColumn, DevupModelColumnType},
 };
 use serde_json::{Map, Value};
+use sql_utils::generate_where_sql;
 use sqlx::{
     Column, Error, Executor, Pool, Row, Sqlite, ValueRef,
     any::install_default_drivers,
-    sqlite::{
-        SqlitePoolOptions, SqliteQueryResult, SqliteRow, SqliteTransactionManager, SqliteTypeInfo,
-    },
+    sqlite::{SqlitePoolOptions, SqliteRow, SqliteTransactionManager},
 };
 
 use sqlx::TransactionManager;
@@ -43,8 +42,7 @@ impl DatabaseStrategy for SqliteDatabaseStrategy {
             pool = pool.idle_timeout(Duration::from_secs(idle_timeout));
         }
 
-        let pool = pool.connect(&options.url).await?;
-        self.pool = Some(pool);
+        self.pool = Some(pool.connect(&options.url).await?);
         Ok(())
     }
 
@@ -283,18 +281,22 @@ impl DatabaseStrategy for SqliteDatabaseStrategy {
         model: Arc<DevupModel>,
         obj: &Value,
         tx: &mut DatabaseTransaction,
-    ) -> Result<InsertResult, Error> {
+    ) -> Result<SqlResult, Error> {
         // if pk is single column, using last_insert_id()
 
-        let mut fields = Vec::new();
-        let mut values = Vec::new();
-        for (key, value) in obj.as_object().unwrap().iter() {
-            if key.starts_with("__devup_") {
-                continue;
-            }
-            fields.push(to_snake_case(key));
-            values.push(value.clone());
-        }
+        let (fields, values): (Vec<_>, Vec<_>) = obj
+            .as_object()
+            .ok_or(Error::Protocol("Wrong object".to_string()))?
+            .into_iter()
+            .filter_map(|(key, value)| {
+                if key.starts_with("__devup_") {
+                    None
+                } else {
+                    Some((to_snake_case(key), value.clone()))
+                }
+            })
+            .unzip();
+
         // insert section
         let q = format!(
             "INSERT INTO {} ({}) VALUES ({}) RETURNING *",
@@ -302,14 +304,16 @@ impl DatabaseStrategy for SqliteDatabaseStrategy {
             fields.join(", "),
             values
                 .iter()
-                .enumerate()
-                .map(|(idx, v)| "?".to_string())
+                .map(|_| "?".to_string())
                 .collect::<Vec<String>>()
                 .join(", "),
         );
 
-        let instance = self.fetch_one(&q, &values, Some(tx)).await?;
-        Ok(InsertResult {
+        let instance = self
+            .fetch_one(&q, &values, Some(tx))
+            .await
+            .map_err(|e| Error::Protocol(format!("Insert Error {} {} {:?}", e, q, values)))?;
+        Ok(SqlResult {
             instance_id: {
                 let mut instance_id = Map::new();
                 for field in &model.fields {
@@ -327,8 +331,69 @@ impl DatabaseStrategy for SqliteDatabaseStrategy {
                 }
                 instance_id
             },
-            instance: instance.as_object().unwrap().clone(),
+            instance: instance
+                .as_object()
+                .ok_or(Error::Protocol("Wrong object".to_string()))?
+                .clone(),
         })
+    }
+
+    async fn update_sql(
+        &self,
+        model: Arc<DevupModel>,
+        instance_id: &Map<String, Value>,
+        obj: &Value,
+        tx: &mut DatabaseTransaction,
+    ) -> Result<SqlResult, Error> {
+        let (fields, values): (Vec<_>, Vec<_>) = obj
+            .as_object()
+            .ok_or(Error::Protocol("Wrong object".to_string()))?
+            .into_iter()
+            .filter_map(|(key, value)| {
+                if key.starts_with("__devup_") {
+                    None
+                } else {
+                    Some((to_snake_case(key), value.clone()))
+                }
+            })
+            .unzip();
+        let q = format!(
+            "UPDATE {} SET {} WHERE {}",
+            to_snake_case(&model.name),
+            fields
+                .into_iter()
+                .map(|f| format!("{} = ?", f))
+                .collect::<Vec<String>>()
+                .join(","),
+            generate_where_sql(&Value::Object(instance_id.clone()))?
+        );
+        self.execute(&q, &values, Some(tx))
+            .await
+            .map_err(|e| Error::Protocol(format!("Update Error {} {} {:?}", e, q, values)))?;
+        Ok(SqlResult {
+            instance_id: instance_id.clone(),
+            instance: obj
+                .as_object()
+                .ok_or(Error::Protocol("Wrong object".to_string()))?
+                .clone(),
+        })
+    }
+
+    async fn delete_sql(
+        &self,
+        model: Arc<DevupModel>,
+        instance_id: &Map<String, Value>,
+        tx: &mut DatabaseTransaction,
+    ) -> Result<(), Error> {
+        let q = format!(
+            "DELETE FROM {} WHERE {}",
+            to_snake_case(&model.name),
+            generate_where_sql(&Value::Object(instance_id.clone()))?
+        );
+        self.execute(&q, &[], Some(tx))
+            .await
+            .map_err(|e| Error::Protocol(format!("Delete Error {} {} {:?}", e, q, instance_id)))?;
+        Ok(())
     }
 }
 pub struct SqliteRowJson(Value);
@@ -365,8 +430,7 @@ fn get_value_from_type_info(
                 Ok(Value::Null)
             } else {
                 get_value_from_type_info(
-                    row.try_get_raw(col_ordinal)
-                        .unwrap()
+                    row.try_get_raw(col_ordinal)?
                         .type_info()
                         .to_string()
                         .as_str(),

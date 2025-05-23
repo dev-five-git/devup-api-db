@@ -13,7 +13,7 @@ napi = { version = "2.16.17", default-features = false, features = [
     "tokio_rt",
 ] }
 napi-derive = "2.16.13"
-sqlx = { version = "0.8.5", features = ["postgres"] }
+sqlx = { version = "0.8.6", features = ["postgres"] }
 database_strategy_postgres = { path = "../../../core/database_strategy_postgres" }
 
 [build-dependencies]
