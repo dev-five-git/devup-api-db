@@ -11,17 +11,17 @@ import {
 } from '@devup-api/model'
 import { createSqliteConnection } from '@devup-sql/sqlite'
 describe.sequential('sqlite', async () => {
-  if (existsSync('./test.db')) {
-    unlinkSync('./test.db')
+  if (existsSync('./__tests__/sql/test.db')) {
+    unlinkSync('./__tests__/sql/test.db')
   }
-  writeFileSync('./test.db', '')
+  writeFileSync('./__tests__/sql/test.db', '')
 
-  if (existsSync('./test-index-revisions')) {
-    rmSync('./test-index-revisions', { recursive: true })
+  if (existsSync('./__tests__/sql/test-index-revisions')) {
+    rmSync('./__tests__/sql/test-index-revisions', { recursive: true })
   }
   const pool = await createSqliteConnection({
-    url: 'sqlite:./test.db',
-    revisionPath: './test-index-revisions',
+    url: 'sqlite:./__tests__/sql/test.db',
+    revisionPath: './__tests__/sql/test-index-revisions',
   })
   it.each([
     ['SELECT 1 as value', { value: 1 }],

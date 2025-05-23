@@ -7,4 +7,4 @@ dist
 devup_model
 *.db
 test-*-revisions
-test.db
+__tests__/**/*.db

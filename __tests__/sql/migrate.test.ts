@@ -11,16 +11,16 @@ import {
 } from '@devup-api/model'
 import { createSqliteConnection } from '@devup-sql/sqlite'
 describe.sequential('sqlite', async () => {
-  if (existsSync('./migrate.db')) {
-    unlinkSync('./migrate.db')
+  if (existsSync('./__tests__/sql/migrate.db')) {
+    unlinkSync('./__tests__/sql/migrate.db')
   }
-  writeFileSync('./migrate.db', '')
-  if (existsSync('./test-migrate-revisions')) {
-    rmSync('./test-migrate-revisions', { recursive: true })
+  writeFileSync('./__tests__/sql/migrate.db', '')
+  if (existsSync('./__tests__/sql/test-migrate-revisions')) {
+    rmSync('./__tests__/sql/test-migrate-revisions', { recursive: true })
   }
   const pool = await createSqliteConnection({
-    url: 'sqlite:./migrate.db',
-    revisionPath: './test-migrate-revisions',
+    url: 'sqlite:./__tests__/sql/migrate.db',
+    revisionPath: './__tests__/sql/test-migrate-revisions',
   })
   describe('migrate', () => {
     it('test', async () => {
