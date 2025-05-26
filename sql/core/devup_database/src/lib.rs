@@ -433,7 +433,7 @@ impl DevupSqlPool {
         let result = self
             .options
             .database_strategy
-            .find(ref_model, tx, ObjectFieldNameType::CamelCase)
+            .find(ref_model, None, tx, ObjectFieldNameType::CamelCase)
             .await?;
         Ok(result)
     }

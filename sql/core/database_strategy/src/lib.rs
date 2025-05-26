@@ -2,7 +2,7 @@ use std::{io, sync::Arc};
 
 use api::get_model_storage;
 use async_trait::async_trait;
-use devup_sql::generate_find_sql_result;
+use devup_sql::{DevupSqlFindOption, generate_find_sql_result};
 use inflections::case::to_snake_case;
 use model::{DevupModel, DevupModelFieldType, ObjectFieldNameType, column::DevupModelColumn};
 use serde_json::{Map, Value};
@@ -145,11 +145,12 @@ pub trait DatabaseStrategy: Send + Sync {
     async fn find(
         &self,
         model: &DevupModel,
+        option: Option<DevupSqlFindOption>,
         tx: Option<&mut DatabaseTransaction>,
         field_name_type: ObjectFieldNameType,
         // option: Option<DevupApiQueryOption>,
     ) -> Result<Vec<Value>, Error> {
-        let q = generate_find_sql_result(&model, None, &get_model_storage());
+        let q = generate_find_sql_result(&model, option, &get_model_storage());
         let s = &q.to_sql(field_name_type);
         dbg!(s);
         let result = self.fetch_all(s, &[], tx).await?;
