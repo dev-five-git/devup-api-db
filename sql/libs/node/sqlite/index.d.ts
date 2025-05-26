@@ -81,6 +81,8 @@ export declare class DevupNodeSqlPool {
   setupRevision(): Promise<void>
   commit(tx: DevupNodeSqlTransaction): Promise<void>
   rollback(tx: DevupNodeSqlTransaction): Promise<void>
+  numIdle(): number
+  size(): number
   save(obj: any, tx?: DevupNodeSqlTransaction | undefined | null): Promise<any>
   delete(obj: any, tx?: DevupNodeSqlTransaction | undefined | null): Promise<void>
   find(modelName: string, tx?: DevupNodeSqlTransaction | undefined | null): Promise<Array<any>>

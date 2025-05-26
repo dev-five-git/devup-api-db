@@ -277,6 +277,14 @@ impl DevupSqlPool {
         Ok(())
     }
 
+    pub fn num_idle(&self) -> Result<usize, Error> {
+        self.options.database_strategy.num_idle()
+    }
+
+    pub fn size(&self) -> Result<u32, Error> {
+        self.options.database_strategy.size()
+    }
+
     pub async fn save(
         &self,
         obj: &Value,

@@ -190,6 +190,16 @@ impl DatabaseStrategy for MysqlDatabaseStrategy {
         }
     }
 
+    fn num_idle(&self) -> Result<usize, Error> {
+        let pool = self.pool.as_ref().ok_or(Error::PoolClosed)?;
+        Ok(pool.num_idle())
+    }
+
+    fn size(&self) -> Result<u32, Error> {
+        let pool = self.pool.as_ref().ok_or(Error::PoolClosed)?;
+        Ok(pool.size())
+    }
+
     /// check to exists devup_revisions table
     async fn has_revision(&self) -> Result<bool, Error> {
         Ok(self.fetch_one("SELECT COUNT(*) as count FROM information_schema.tables WHERE table_name = 'devup_revision'", &[], None).await?.as_u64().unwrap_or(0) > 0)

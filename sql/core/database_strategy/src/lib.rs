@@ -73,6 +73,9 @@ pub trait DatabaseStrategy: Send + Sync {
     async fn commit(&self, tx: &mut DatabaseTransaction) -> Result<(), Error>;
     async fn rollback(&self, tx: &mut DatabaseTransaction) -> Result<(), Error>;
 
+    fn num_idle(&self) -> Result<usize, Error>;
+    fn size(&self) -> Result<u32, Error>;
+
     fn get_query_params(&self) -> QueryParams;
     fn get_auto_increment_sql(&self) -> Option<String>;
     fn get_default_function_sql(&self, default: &str) -> String;

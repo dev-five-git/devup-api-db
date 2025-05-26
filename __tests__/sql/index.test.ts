@@ -22,6 +22,8 @@ describe.sequential('sqlite', async () => {
   const pool = await createSqliteConnection({
     url: 'sqlite:./__tests__/sql/test.db',
     revisionPath: './__tests__/sql/test-index-revisions',
+    maxConnections: 5,
+    minConnections: 2,
   })
   it.each([
     ['SELECT 1 as value', { value: 1 }],
@@ -31,7 +33,7 @@ describe.sequential('sqlite', async () => {
     ['SELECT FALSE as value', { value: 0 }],
     ['SELECT 1.1 as value', { value: 1.1 }],
   ])('should select one row', async (sql, expected) => {
-    expect(await pool.fetchOne(sql)).toEqual(expected)
+    await expect(pool.fetchOne(sql)).resolves.toEqual(expected)
   })
   it.each([
     ['SELECT 1 as value', [{ value: 1 }]],
@@ -41,7 +43,7 @@ describe.sequential('sqlite', async () => {
     ['SELECT FALSE as value', [{ value: 0 }]],
     ['SELECT 1.1 as value', [{ value: 1.1 }]],
   ])('should select all', async (sql, expected) => {
-    expect(await pool.fetchAll(sql)).toEqual(expected)
+    await expect(pool.fetchAll(sql)).resolves.toEqual(expected)
   })
   it.each([
     ['SELECT NULL as value', { value: null }],
@@ -50,7 +52,7 @@ describe.sequential('sqlite', async () => {
     ['SELECT FALSE as value', { value: 0 }],
     ['SELECT 1.1 as value', { value: 1.1 }],
   ])('should select optional', async (sql, expected) => {
-    expect(await pool.fetchOptional(sql)).toEqual(expected)
+    await expect(pool.fetchOptional(sql)).resolves.toEqual(expected)
   })
   describe('model', () => {
     it('test', async () => {

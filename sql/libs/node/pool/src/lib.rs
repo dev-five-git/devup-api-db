@@ -238,6 +238,19 @@ impl DevupNodeSqlPool {
     }
 
     #[napi]
+    pub fn num_idle(&self) -> napi::Result<i32> {
+        self.inner
+            .num_idle()
+            .map(|v| v as i32)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn size(&self) -> napi::Result<u32> {
+        self.inner.size().map_err(to_napi_error)
+    }
+
+    #[napi]
     pub async fn save(
         &self,
         mut obj: Value,
