@@ -8,13 +8,16 @@ pub fn model(env: Env, name: Option<String>) -> Result<JsFunction> {
     let global = ctx.env.get_global()?;
     let reflect: JsObject = global.get_named_property("Reflect")?;
     let get_metadata: JsFunction = reflect.get_named_property("getMetadata")?;
-    let cls: JsObject = ctx.get(0)?;
+    let mut cls: JsObject = ctx.get(0)?;
     let model_name: JsString = cls.get_named_property("name")?;
     let model_name = match name.clone() {
       Some(name) => name,
       None => model_name.into_utf8()?.as_str()?.to_string(),
     };
-
+    cls.set_named_property(
+      "__devup_name",
+      &ctx.env.create_string(model_name.as_str())?.into_unknown(),
+    )?;
     add_model(DevupModel {
       name: model_name.clone(),
       fields: ctx.env.from_js_value(get_metadata.call(

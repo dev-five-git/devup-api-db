@@ -11,9 +11,14 @@ pub enum DtoType {
     Delete,
 }
 
-#[derive(Debug, Serialize, Deserialize, Clone)]
+#[derive(Debug, Default)]
 pub struct DevupApiOption {
     pub pick: Vec<String>,
     pub omit: Vec<String>,
     pub scope: Vec<String>,
+}
+
+#[derive(Debug, Default)]
+pub struct DevupApiQueryOption {
+    pub query: Vec<String>,
 }

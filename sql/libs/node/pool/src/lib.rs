@@ -262,6 +262,19 @@ impl DevupNodeSqlPool {
             .await
             .map_err(to_napi_error)?)
     }
+
+    #[napi]
+    pub async fn find(
+        &self,
+        model_name: String,
+        tx: Option<&mut DevupNodeSqlTransaction>,
+    ) -> napi::Result<Vec<Value>> {
+        Ok(self
+            .inner
+            .find(&model_name, tx.map(|tx| &mut tx.inner))
+            .await
+            .map_err(to_napi_error)?)
+    }
 }
 
 fn to_napi_error<T: fmt::Display>(e: T) -> napi::Error {

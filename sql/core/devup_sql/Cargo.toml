@@ -4,8 +4,8 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-api-option = { path = "../../../core/api-option" }
 model = { path = "../../../core/model" }
 serde_json = "1.0.140"
 sqlx = { version = "0.8.6", features = ["any"] }
 sql_utils = { path = "../sql_utils" }
+inflections = "1.1.1"

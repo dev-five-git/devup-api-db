@@ -10,4 +10,3 @@ async-trait = "0.1"
 model = { path = "../../../core/model" }
 serde_json = "1.0.140"
 inflections = "1.1.1"
-sql_utils = { path = "../sql_utils" }

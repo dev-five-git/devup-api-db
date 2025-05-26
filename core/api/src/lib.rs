@@ -106,40 +106,48 @@ pub fn get_all_proxy_routers() -> Vec<Arc<ProxyRouter>> {
 
 // Schema
 
-static SCHEMA_MAP: Lazy<Mutex<HashMap<String, DevupSchema>>> =
+static SCHEMA_MAP: Lazy<Mutex<HashMap<String, Arc<DevupSchema>>>> =
     Lazy::new(|| Mutex::new(HashMap::new()));
 
 pub fn add_schema(schema: DevupSchema) {
     let mut schema_map = SCHEMA_MAP.lock().unwrap();
-    schema_map.insert(schema.name.clone(), schema);
+    schema_map.insert(schema.name.clone(), Arc::new(schema));
 }
 
-pub fn get_schema(name: &str) -> Option<DevupSchema> {
+pub fn get_schema(name: &str) -> Option<Arc<DevupSchema>> {
     let schema_map = SCHEMA_MAP.lock().unwrap();
-    schema_map.get(name).cloned()
+    schema_map.get(name).map(Arc::clone)
 }
 
-pub fn get_all_schemas() -> Vec<DevupSchema> {
+pub fn get_all_schemas() -> Vec<Arc<DevupSchema>> {
     let schema_map = SCHEMA_MAP.lock().unwrap();
     schema_map.values().cloned().collect()
 }
 
 // Model
 
-static MODEL_MAP: Lazy<Mutex<HashMap<String, model::DevupModel>>> =
+static MODEL_MAP: Lazy<Mutex<HashMap<String, Arc<model::DevupModel>>>> =
     Lazy::new(|| Mutex::new(HashMap::new()));
 
 pub fn add_model(model: model::DevupModel) {
     let mut model_map = MODEL_MAP.lock().unwrap();
-    model_map.insert(model.name.clone(), model);
+    model_map.insert(model.name.clone(), Arc::new(model));
 }
 
-pub fn get_model(name: &str) -> Option<model::DevupModel> {
+pub fn get_model(name: &str) -> Option<Arc<model::DevupModel>> {
     let model_map = MODEL_MAP.lock().unwrap();
     model_map.get(name).cloned()
 }
 
-pub fn get_all_models() -> Vec<model::DevupModel> {
+pub fn get_all_models() -> Vec<Arc<model::DevupModel>> {
     let model_map = MODEL_MAP.lock().unwrap();
     model_map.values().cloned().collect()
+}
+
+pub fn get_model_storage() -> HashMap<String, Arc<model::DevupModel>> {
+    let model_map = MODEL_MAP.lock().unwrap();
+    model_map
+        .iter()
+        .map(|(name, model)| (name.clone(), Arc::clone(model)))
+        .collect()
 }

@@ -1,11 +1,11 @@
-use std::collections::HashMap;
+mod utils;
+use std::{collections::HashMap, sync::Arc};
 
-use api_option::{DevupApiOption, DtoType};
+use inflections::case::{to_camel_case, to_snake_case};
 use model::{
-    DevupModel,
-    column::{DevupModelColumnDtoOptionType, DevupModelFieldType},
-    utils::find_foreign_key_target,
+    DevupModel, ObjectFieldNameType, column::DevupModelFieldType, utils::find_foreign_key_target,
 };
+use utils::split_to_sort;
 
 pub struct DevupSqlJoin {
     target: String,
@@ -15,23 +15,70 @@ pub struct DevupSqlResult {
     fields: Vec<String>,
     from: String,
     joins: Vec<DevupSqlJoin>,
+    sort: Vec<(String, Option<String>)>,
 }
 
 impl DevupSqlResult {
-    pub fn to_sql(&self) -> String {
-        let mut sql = format!("SELECT {} FROM {}", self.fields.join(", "), self.from);
+    pub fn to_sql(&self, field_name_type: ObjectFieldNameType) -> String {
+        let mut sql = format!(
+            "SELECT {} FROM {}",
+            self.fields
+                .iter()
+                .map(|f| match field_name_type {
+                    ObjectFieldNameType::SnakeCase => to_snake_case(f),
+                    ObjectFieldNameType::CamelCase =>
+                        format!("{} AS {}", to_snake_case(f), to_camel_case(f)),
+                })
+                .collect::<Vec<String>>()
+                .join(","),
+            to_snake_case(&self.from)
+        );
         for join in &self.joins {
-            sql.push_str(&format!(" LEFT JOIN {} ON {}", join.target, join.on));
+            sql.push_str(&format!(
+                " LEFT JOIN {} ON {}",
+                to_snake_case(&join.target),
+                to_snake_case(&join.on)
+            ));
+        }
+        if !self.sort.is_empty() {
+            sql.push_str(&format!(
+                " ORDER BY {}",
+                self.sort
+                    .iter()
+                    .map(|(field, order)| {
+                        match order {
+                            Some(order) => format!("{} {}", field, order),
+                            None => field.clone(),
+                        }
+                    })
+                    .collect::<Vec<String>>()
+                    .join(",")
+            ));
         }
         sql
     }
 }
 
-pub fn generate_sql_result(
-    dto_type: &DtoType,
+#[derive(Debug, Default)]
+pub struct DevupSqlFindOption {
+    pub pick: Vec<String>,
+    pub omit: Vec<String>,
+    pub scope: Vec<String>,
+    pub sort: Vec<String>,
+}
+
+pub fn generate_find_sql_result(
     model: &DevupModel,
-    option: &DevupApiOption,
-    model_storage: &HashMap<String, DevupModel>,
+    option: Option<DevupSqlFindOption>,
+    model_storage: &HashMap<String, Arc<DevupModel>>,
+) -> DevupSqlResult {
+    _generate_find_sql_result(model, &option, model_storage, "")
+}
+
+fn _generate_find_sql_result(
+    model: &DevupModel,
+    option: &Option<DevupSqlFindOption>,
+    model_storage: &HashMap<String, Arc<DevupModel>>,
     prefix: &str,
 ) -> DevupSqlResult {
     let mut fields = Vec::new();
@@ -44,7 +91,15 @@ pub fn generate_sql_result(
         }
     };
 
-    let DevupApiOption { pick, omit, scope } = &option;
+    let DevupSqlFindOption {
+        pick,
+        omit,
+        scope,
+        sort,
+    } = match option {
+        Some(option) => option,
+        None => &DevupSqlFindOption::default(),
+    };
     for field in &model.fields {
         let name = field.get_name();
         if !pick.is_empty() && !pick.contains(&name) {
@@ -56,32 +111,7 @@ pub fn generate_sql_result(
         if !scope.is_empty() && (scope[level] != name) {
             continue;
         }
-        if let Some(dto) = field.get_dto() {
-            if let Some(omit) = &dto.omit {
-                match omit {
-                    DevupModelColumnDtoOptionType::All => continue,
-                    DevupModelColumnDtoOptionType::Each(dto) => {
-                        if dto.contains(dto_type) {
-                            continue;
-                        }
-                    }
-                }
-                fields.push(name.clone());
-                continue;
-            }
-            if let Some(pick) = &dto.pick {
-                match pick {
-                    DevupModelColumnDtoOptionType::All => fields.push(name.clone()),
-                    DevupModelColumnDtoOptionType::Each(dto) => {
-                        if dto.contains(dto_type) {
-                            fields.push(name.clone());
-                            continue;
-                        }
-                    }
-                }
-                continue;
-            }
-        }
+
         match field {
             DevupModelFieldType::Column(_) => {
                 if prefix.is_empty() {
@@ -100,9 +130,8 @@ pub fn generate_sql_result(
                 } else {
                     &format!("{prefix}.{target_model}")
                 };
-                let relation_fields = generate_sql_result(
-                    dto_type,
-                    model_storage.get(target_model.clone().as_str()).unwrap(),
+                let relation_fields = _generate_find_sql_result(
+                    model_storage.get(&target_model).unwrap(),
                     option,
                     model_storage,
                     prefix,
@@ -112,7 +141,7 @@ pub fn generate_sql_result(
                 joins.push(DevupSqlJoin {
                     target: target_model,
                     on: format!(
-                        "{}.{} = {}",
+                        "{}.{}={}",
                         model.name, relation_info.field, relation_info.foreign_key
                     ),
                 });
@@ -121,20 +150,10 @@ pub fn generate_sql_result(
     }
     DevupSqlResult {
         fields,
-        from: model.name.clone(),
+        from: to_snake_case(&model.name),
         joins,
+        sort: sort.iter().map(|s| split_to_sort(s)).collect(),
     }
-}
-
-pub fn generate_sql(
-    dto_type: &DtoType,
-    model: &DevupModel,
-    option: &DevupApiOption,
-    model_storage: &HashMap<String, DevupModel>,
-) -> String {
-    let fields = generate_sql_result(dto_type, model, option, model_storage, "");
-
-    fields.to_sql()
 }
 
 #[cfg(test)]
@@ -161,52 +180,46 @@ mod test {
             })),
         ];
         assert_eq!(
-            generate_sql(
-                &DtoType::One,
+            generate_find_sql_result(
                 &DevupModel {
                     name: "user".to_string(),
                     fields: fields.clone(),
                 },
-                &DevupApiOption {
-                    pick: vec![],
-                    omit: vec![],
-                    scope: vec![],
-                },
+                Some(DevupSqlFindOption::default()),
                 &HashMap::new(),
-            ),
-            "SELECT id, name FROM user"
+            )
+            .to_sql(ObjectFieldNameType::SnakeCase),
+            "SELECT id,name FROM user"
         );
         assert_eq!(
-            generate_sql(
-                &DtoType::One,
+            generate_find_sql_result(
                 &DevupModel {
                     name: "user".to_string(),
                     fields: fields.clone(),
                 },
-                &DevupApiOption {
-                    pick: vec![],
+                Some(DevupSqlFindOption {
                     omit: vec!["name".to_string()],
-                    scope: vec![],
-                },
+                    ..Default::default()
+                }),
                 &HashMap::new(),
-            ),
+            )
+            .to_sql(ObjectFieldNameType::SnakeCase),
             "SELECT id FROM user"
         );
 
         assert_eq!(
-            generate_sql(
-                &DtoType::One,
+            generate_find_sql_result(
                 &DevupModel {
                     name: "user".to_string(),
                     fields: fields.clone(),
                 },
-                &DevupApiOption {
+                Some(DevupSqlFindOption {
                     pick: vec!["name".to_string()],
-                    omit: vec![],
-                    scope: vec![],
-                },
+                    ..Default::default()
+                }),
                 &HashMap::new(),
-            ),
+            )
+            .to_sql(ObjectFieldNameType::SnakeCase),
             "SELECT name FROM user"
         );
     }
@@ -245,11 +258,11 @@ mod test {
             fields: fields.clone(),
         };
         let mut model_storage = HashMap::new();
-        model_storage.insert("board".to_string(), board);
+        model_storage.insert("board".to_string(), Arc::new(board));
 
         model_storage.insert(
             "user".to_string(),
-            DevupModel {
+            Arc::new(DevupModel {
                 name: "user".to_string(),
                 fields: vec![
                     DevupModelFieldType::Column(DevupModelColumn {
@@ -263,35 +276,28 @@ mod test {
                         ..Default::default()
                     }),
                 ],
-            },
+            }),
         );
 
         assert_eq!(
-            generate_sql(
-                &DtoType::One,
-                model_storage.get("board").unwrap(),
-                &DevupApiOption {
-                    pick: vec![],
-                    omit: vec![],
-                    scope: vec![],
-                },
-                &model_storage,
-            ),
-            "SELECT id, name, user_id, user.id, user.name FROM board LEFT JOIN user ON board.user_id = user.id"
+            generate_find_sql_result(model_storage.get("board").unwrap(), None, &model_storage,)
+                .to_sql(ObjectFieldNameType::SnakeCase),
+            "SELECT id,name,user_id,user.id,user.name FROM board LEFT JOIN user ON board.user_id=user.id"
         );
 
         assert_eq!(
-            generate_sql(
-                &DtoType::One,
+            generate_find_sql_result(
                 model_storage.get("board").unwrap(),
-                &DevupApiOption {
+                Some(DevupSqlFindOption {
                     pick: vec![],
                     omit: vec![],
                     scope: vec!["user".to_string(), "id".to_string()],
-                },
+                    sort: vec![],
+                }),
                 &model_storage,
-            ),
-            "SELECT user.id FROM board LEFT JOIN user ON board.user_id = user.id"
+            )
+            .to_sql(ObjectFieldNameType::SnakeCase),
+            "SELECT user.id FROM board LEFT JOIN user ON board.user_id=user.id"
         );
     }
 }

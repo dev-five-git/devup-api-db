@@ -10,6 +10,12 @@ use serde::{Deserialize, Serialize};
 use shared_memory::*;
 use std::process;
 
+#[derive(Debug, Copy, Clone)]
+pub enum ObjectFieldNameType {
+    SnakeCase,
+    CamelCase,
+}
+
 #[derive(Debug, Serialize, Deserialize, Clone, Encode, Decode)]
 pub struct DevupModel {
     pub name: String,
@@ -38,17 +44,18 @@ fn get_shmem_ptr() -> Result<Shmem, ShmemError> {
     shmem.set_owner(false);
     Ok(shmem)
 }
-pub fn add_model(model: DevupModel) -> Result<(), Box<dyn std::error::Error>> {
+pub fn add_model(model: DevupModel) -> Result<Arc<DevupModel>, Box<dyn std::error::Error>> {
     let mut shmem = get_shmem_ptr()?;
 
     let mut data: (HashMap<String, Arc<DevupModel>>, usize) =
         bincode::decode_from_slice(unsafe { shmem.as_slice() }, config::standard())?;
-    data.0.insert(model.name.clone(), Arc::new(model));
+    let n = Arc::new(model);
+    data.0.insert(n.name.clone(), n.clone());
     let serialized = bincode::encode_to_vec(&data, config::standard())?;
     unsafe {
         shmem.as_slice_mut()[0..serialized.len()].copy_from_slice(&serialized);
     };
-    Ok(())
+    Ok(n)
 }
 
 pub fn get_model(name: &str) -> Result<Arc<DevupModel>, Box<dyn std::error::Error>> {

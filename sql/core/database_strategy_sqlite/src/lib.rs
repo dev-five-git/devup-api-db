@@ -10,7 +10,6 @@ use model::{
     column::{DevupModelColumn, DevupModelColumnType},
 };
 use serde_json::{Map, Value};
-use sql_utils::generate_where_sql;
 use sqlx::{
     Column, Error, Executor, Pool, Row, Sqlite, ValueRef,
     any::install_default_drivers,
@@ -137,25 +136,21 @@ impl DatabaseStrategy for SqliteDatabaseStrategy {
                 query = query.bind(param);
             }
         }
-        match tx {
-            Some(tx) => {
-                if let DatabaseTransaction::Sqlite(tx) = tx {
-                    Ok(query
-                        .fetch_all(&mut **tx)
-                        .await?
-                        .into_iter()
-                        .map(|row| SqliteRowJson::try_from(row).map(|row| row.into()))
-                        .collect::<Result<Vec<Value>, Error>>()?)
-                } else {
-                    Err(Error::BeginFailed)
-                }
-            }
-            None => Ok(query
-                .fetch_all(self.pool.as_ref().ok_or(Error::PoolClosed)?)
+
+        let tx = match tx {
+            Some(tx) => tx,
+            None => &mut self.begin().await?,
+        };
+
+        if let DatabaseTransaction::Sqlite(tx) = tx {
+            Ok(query
+                .fetch_all(&mut **tx)
                 .await?
                 .into_iter()
-                .map(|row| SqliteRowJson::try_from(row).map(|row| row.into()))
-                .collect::<Result<Vec<Value>, Error>>()?),
+                .map(|row| SqliteRowJson::try_from(row).map(SqliteRowJson::into))
+                .collect::<Result<Vec<Value>, Error>>()?)
+        } else {
+            Err(Error::BeginFailed)
         }
     }
 
@@ -173,21 +168,15 @@ impl DatabaseStrategy for SqliteDatabaseStrategy {
                 query = query.bind(param);
             }
         }
-        match tx {
-            Some(tx) => {
-                if let DatabaseTransaction::Sqlite(tx) = tx {
-                    query.execute(&mut **tx).await?;
-                    Ok(())
-                } else {
-                    Err(Error::BeginFailed)
-                }
-            }
-            None => {
-                query
-                    .execute(self.pool.as_ref().ok_or(Error::PoolClosed)?)
-                    .await?;
-                Ok(())
-            }
+        let tx = match tx {
+            Some(tx) => tx,
+            None => &mut self.begin().await?,
+        };
+        if let DatabaseTransaction::Sqlite(tx) = tx {
+            query.execute(&mut **tx).await?;
+            Ok(())
+        } else {
+            Err(Error::BeginFailed)
         }
     }
 
@@ -336,64 +325,6 @@ impl DatabaseStrategy for SqliteDatabaseStrategy {
                 .ok_or(Error::Protocol("Wrong object".to_string()))?
                 .clone(),
         })
-    }
-
-    async fn update_sql(
-        &self,
-        model: Arc<DevupModel>,
-        instance_id: &Map<String, Value>,
-        obj: &Value,
-        tx: &mut DatabaseTransaction,
-    ) -> Result<SqlResult, Error> {
-        let (fields, values): (Vec<_>, Vec<_>) = obj
-            .as_object()
-            .ok_or(Error::Protocol("Wrong object".to_string()))?
-            .into_iter()
-            .filter_map(|(key, value)| {
-                if key.starts_with("__devup_") {
-                    None
-                } else {
-                    Some((to_snake_case(key), value.clone()))
-                }
-            })
-            .unzip();
-        let q = format!(
-            "UPDATE {} SET {} WHERE {}",
-            to_snake_case(&model.name),
-            fields
-                .into_iter()
-                .map(|f| format!("{} = ?", f))
-                .collect::<Vec<String>>()
-                .join(","),
-            generate_where_sql(&Value::Object(instance_id.clone()))?
-        );
-        self.execute(&q, &values, Some(tx))
-            .await
-            .map_err(|e| Error::Protocol(format!("Update Error {} {} {:?}", e, q, values)))?;
-        Ok(SqlResult {
-            instance_id: instance_id.clone(),
-            instance: obj
-                .as_object()
-                .ok_or(Error::Protocol("Wrong object".to_string()))?
-                .clone(),
-        })
-    }
-
-    async fn delete_sql(
-        &self,
-        model: Arc<DevupModel>,
-        instance_id: &Map<String, Value>,
-        tx: &mut DatabaseTransaction,
-    ) -> Result<(), Error> {
-        let q = format!(
-            "DELETE FROM {} WHERE {}",
-            to_snake_case(&model.name),
-            generate_where_sql(&Value::Object(instance_id.clone()))?
-        );
-        self.execute(&q, &[], Some(tx))
-            .await
-            .map_err(|e| Error::Protocol(format!("Delete Error {} {} {:?}", e, q, instance_id)))?;
-        Ok(())
     }
 }
 pub struct SqliteRowJson(Value);

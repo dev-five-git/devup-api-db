@@ -10,7 +10,7 @@ use devup_migrate::{
     write_revision,
 };
 use inflections::case::{to_camel_case, to_snake_case};
-use model::{DevupModel, get_all_models, get_model};
+use model::{DevupModel, ObjectFieldNameType, get_all_models, get_model};
 use serde_json::Value;
 
 use devup_database_diff::diff_models;
@@ -420,5 +420,21 @@ impl DevupSqlPool {
                 Err(e)
             }
         }
+    }
+
+    pub async fn find(
+        &self,
+        model_name: &str,
+        tx: Option<&mut DatabaseTransaction>,
+    ) -> Result<Vec<Value>, Error> {
+        let model = get_model(model_name).map_err(|e| Error::Protocol(e.to_string()))?;
+        let ref_model = model.as_ref();
+        // js field name is camel case
+        let result = self
+            .options
+            .database_strategy
+            .find(ref_model, tx, ObjectFieldNameType::CamelCase)
+            .await?;
+        Ok(result)
     }
 }

@@ -218,6 +218,9 @@ describe.sequential('sqlite', async () => {
         ],
       )
 
+      const allUsers = await pool.find(User)
+      expect(allUsers).toEqual([user, user2])
+
       await pool.transaction(async (ac) => {
         await pool.delete(user2, ac)
         await pool.delete(user, ac)
