@@ -8,3 +8,4 @@ devup_model
 *.db
 test-*-revisions
 __tests__/**/*.db
+tsconfig.tsbuildinfo

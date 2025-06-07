@@ -1,0 +1,19 @@
+{
+    "name": "@devup-api/express",
+    "version": "0.0.1",
+    "main": "dist/index.js",
+    "types": "dist/index.d.ts",
+    "scripts": {
+        "build": "tsc && vite build",
+        "test": "vitest --run"
+    },
+    "dependencies": {
+        "@devup-api/model": "workspace:*",
+        "@devup-api/router": "workspace:*"
+    },
+    "devDependencies": {
+        "@types/express": "^5.0",
+        "vite": "^6.3.5",
+        "vite-plugin-dts": "^4.5.4"
+    }
+}

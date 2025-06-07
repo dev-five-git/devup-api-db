@@ -1,9 +1,11 @@
-import { createPostgresPool } from '@devup-sql/postgres'
+import { createPostgresConnection } from '@devup-sql/postgres'
 
 async function main(): Promise<void> {
   try {
     console.log('[JS] create pool')
-    const pool = await createPostgresPool()
+    const pool = await createPostgresConnection({
+      url: 'postgresql://postgres:postgres@localhost:5432/postgres',
+    })
 
     console.log('[JS] execute', pool)
 

@@ -1,3 +1,5 @@
 packages:
   - 'sql/libs/node/*'
   - 'libs/node/*'
+  - 'apps/*'
+  - 'project/node/*'

@@ -60,7 +60,7 @@ pub fn generate_revision_action_sql(
                     }
                 }
 
-                sql += ", ";
+                sql += ",";
             }
             if !primary_keys.is_empty() {
                 sql += &format!("PRIMARY KEY ({})", primary_keys.join(","));
@@ -90,9 +90,8 @@ pub fn generate_revision_action_sql(
             name,
             new_name,
         } => {
-            let mut sql = String::new();
             let mut params = Vec::new();
-            sql = "ALTER TABLE ? RENAME COLUMN ? TO ?".to_string();
+            let sql = "ALTER TABLE ? RENAME COLUMN ? TO ?".to_string();
             params.push(table.clone());
             params.push(name.clone());
             params.push(new_name.clone());

@@ -49,6 +49,7 @@ export interface DevupModelColumnOptions {
 export declare function Column(options?: DevupModelColumnOptions | undefined | null): (...args: any[]) => any
 /** Model decorator */
 export declare function Model(name?: string | undefined | null): (...args: any[]) => any
+export declare function importModels(): void
 export type JsFunc = Func
 export declare class Func {
   value: string

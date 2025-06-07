@@ -1,15 +1,9 @@
 from fastapi import FastAPI
-from devup_api_fastapi import init, get_all_models
+from devup_api_fastapi import init_devup_api, get_all_models
 
 
 app = FastAPI()
-init(app)
-
-
-@app.get("/")
-def root():
-    return {"message": "Hello World"}
-
+init_devup_api(app)
 
 
 @app.get("/devup-models")

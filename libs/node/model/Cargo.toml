@@ -18,6 +18,8 @@ serde_json = "1.0.140"
 model = { path = "../../../core/model" }
 schema = { path = "../../../core/schema" }
 devup_node_struct = { path = "../struct" }
+api = { path = "../../../core/api" }
+utils = { path = "../../../core/utils" }
 
 [build-dependencies]
-napi-build = "2.2.0"
+napi-build = "2.2.1"

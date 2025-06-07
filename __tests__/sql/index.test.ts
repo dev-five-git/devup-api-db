@@ -99,7 +99,7 @@ describe.sequential('sqlite', async () => {
       const revisionSql = await pool.getRevisionSql(nextRevision, true)
       expect(revisionSql).toEqual([
         {
-          sql: `CREATE TABLE user (id INTEGER NOT NULL, username VARCHAR(255) NOT NULL DEFAULT \`devup\`, tag TEXT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (id))`,
+          sql: `CREATE TABLE user (id INTEGER NOT NULL,username VARCHAR(255) NOT NULL DEFAULT \`devup\`,tag TEXT NULL,created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY (id))`,
           params: [],
         },
       ])

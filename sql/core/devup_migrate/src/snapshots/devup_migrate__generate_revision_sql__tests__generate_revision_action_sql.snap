@@ -5,7 +5,7 @@ expression: "generate_revision_action_sql(&revision_action,\n&(Box::new(MysqlDat
 GenerateRevisionActionSqlResult {
     result: [
         GenerateRevisionActionSqlWithParams {
-            sql: "CREATE TABLE user (id INTEGER NOT NULL AUTO_INCREMENT, username VARCHAR(255) NOT NULL, PRIMARY KEY (id))",
+            sql: "CREATE TABLE user (id INTEGER NOT NULL AUTO_INCREMENT,username VARCHAR(255) NOT NULL,PRIMARY KEY (id))",
             params: [],
         },
     ],

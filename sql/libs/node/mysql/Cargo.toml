@@ -17,4 +17,4 @@ sqlx = { version = "0.8.6", features = ["mysql"] }
 database_strategy_mysql = { path = "../../../core/database_strategy_mysql" }
 
 [build-dependencies]
-napi-build = "2.2.0"
+napi-build = "2.2.1"

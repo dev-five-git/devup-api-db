@@ -17,4 +17,4 @@ sqlx = { version = "0.8.6", features = ["sqlite"] }
 database_strategy_sqlite = { path = "../../../core/database_strategy_sqlite" }
 
 [build-dependencies]
-napi-build = "2.2.0"
+napi-build = "2.2.1"

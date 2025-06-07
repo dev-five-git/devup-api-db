@@ -3,7 +3,8 @@ describe('api', () => {
     const res = await fetch('http://localhost:8000/')
     const data = await res.json()
     expect(data).toEqual({
-      message: 'Hello World',
+      title: expect.stringContaining('project'),
+      description: expect.stringContaining('project'),
     })
   })
 

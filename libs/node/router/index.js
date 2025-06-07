@@ -310,7 +310,6 @@ if (!nativeBinding) {
   throw new Error(`Failed to load native binding`)
 }
 
-const { Model, addModel } = nativeBinding
+const { importRoutes } = nativeBinding
 
-module.exports.Model = Model
-module.exports.addModel = addModel
+module.exports.importRoutes = importRoutes
