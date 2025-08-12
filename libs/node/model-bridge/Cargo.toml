@@ -1,0 +1,16 @@
+[package]
+edition = "2024"
+name = "devup_node_model_bridge"
+version = "0.0.0"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+napi = { version = "3.2.2", default-features = false }
+napi-derive = "3.2.2"
+devup_node_struct = { path = "../struct" }
+model = { path = "../../../core/model" }
+
+[build-dependencies]
+napi-build = "2.2.3"

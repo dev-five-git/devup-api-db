@@ -4,13 +4,13 @@
   "main": "main.js",
   "types": "main.d.ts",
   "napi": {
-    "name": "sqlite",
+    "binaryName": "sqlite",
     "triples": {}
   },
   "license": "MIT",
   "devDependencies": {
-    "@napi-rs/cli": "^2.18.4",
-    "ava": "^6.3.0"
+    "@napi-rs/cli": "^3.1.3",
+    "ava": "^6.4.1"
   },
   "ava": {
     "timeout": "3m"
@@ -20,8 +20,8 @@
   },
   "scripts": {
     "artifacts": "napi artifacts",
-    "build:release": "cargo clean && napi build --platform --release",
-    "build:debug": "cargo clean && napi build --platform",
+    "build:release": "napi build --platform --release",
+    "build:debug": "napi build --platform",
     "build": "napi build --platform",
     "prepublishOnly": "napi prepublish -t npm",
     "test": "echo 'test'",

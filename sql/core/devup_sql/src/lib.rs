@@ -3,7 +3,8 @@ use std::{collections::HashMap, sync::Arc};
 
 use inflections::case::{to_camel_case, to_snake_case};
 use model::{
-    DevupModel, ObjectFieldNameType, column::DevupModelFieldType, utils::find_foreign_key_target,
+    ObjectFieldNameType, field::DevupModelFieldType, model::DevupModel,
+    utils::find_foreign_key_target,
 };
 use utils::split_to_sort;
 
@@ -160,7 +161,8 @@ fn _generate_find_sql_result(
 mod test {
 
     use super::*;
-    use model::column::{DevupModelColumn, DevupModelColumnType, DevupModelRelation};
+    use model::field::column::{DevupModelColumn, DevupModelColumnType};
+    use model::field::relation::DevupModelRelation;
 
     #[test]
     fn test_generate_sql() {
@@ -171,13 +173,26 @@ mod test {
                 default: None,
                 nullable: false,
                 primary_key: true,
-                ..Default::default()
+                auto_increment: false,
+                comment: None,
+                dto: None,
+                foreign_key: None,
+                index: None,
+                unique: None,
             }),
-            (DevupModelFieldType::Column(DevupModelColumn {
+            DevupModelFieldType::Column(DevupModelColumn {
                 name: "name".to_string(),
-                r#type: DevupModelColumnType::String(100),
-                ..Default::default()
-            })),
+                r#type: DevupModelColumnType::String { length: 100 },
+                default: None,
+                nullable: false,
+                primary_key: false,
+                auto_increment: false,
+                comment: None,
+                dto: None,
+                foreign_key: None,
+                index: None,
+                unique: None,
+            }),
         ];
         assert_eq!(
             generate_find_sql_result(
@@ -233,23 +248,43 @@ mod test {
                 default: None,
                 nullable: false,
                 primary_key: true,
-                ..Default::default()
+                auto_increment: false,
+                comment: None,
+                dto: None,
+                foreign_key: None,
+                index: None,
+                unique: None,
             }),
             DevupModelFieldType::Column(DevupModelColumn {
                 name: "name".to_string(),
-                r#type: DevupModelColumnType::String(100),
-                ..Default::default()
+                r#type: DevupModelColumnType::String { length: 100 },
+                default: None,
+                nullable: false,
+                primary_key: false,
+                auto_increment: false,
+                comment: None,
+                dto: None,
+                foreign_key: None,
+                index: None,
+                unique: None,
             }),
             DevupModelFieldType::Column(DevupModelColumn {
                 name: "user_id".to_string(),
                 r#type: DevupModelColumnType::Integer,
                 foreign_key: Some(vec!["user.id".to_string()]),
-                ..Default::default()
+                default: None,
+                nullable: false,
+                primary_key: false,
+                auto_increment: false,
+                comment: None,
+                dto: None,
+                index: None,
+                unique: None,
             }),
             DevupModelFieldType::Relation(DevupModelRelation {
                 name: "user".to_string(),
-                // field: Some("user_id".to_string()),
-                ..Default::default()
+                field: Some("user_id".to_string()),
+                dto: None,
             }),
         ];
 
@@ -268,12 +303,28 @@ mod test {
                     DevupModelFieldType::Column(DevupModelColumn {
                         name: "id".to_string(),
                         r#type: DevupModelColumnType::Integer,
-                        ..Default::default()
+                        default: None,
+                        nullable: false,
+                        primary_key: false,
+                        auto_increment: false,
+                        comment: None,
+                        dto: None,
+                        foreign_key: None,
+                        index: None,
+                        unique: None,
                     }),
                     DevupModelFieldType::Column(DevupModelColumn {
                         name: "name".to_string(),
-                        r#type: DevupModelColumnType::String(100),
-                        ..Default::default()
+                        r#type: DevupModelColumnType::String { length: 100 },
+                        default: None,
+                        nullable: false,
+                        primary_key: false,
+                        auto_increment: false,
+                        comment: None,
+                        dto: None,
+                        foreign_key: None,
+                        index: None,
+                        unique: None,
                     }),
                 ],
             }),

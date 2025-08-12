@@ -1,6 +1,6 @@
 use database_strategy::DatabaseStrategy;
 use inflections::case::to_snake_case;
-use model::column::DevupModelColumnDefault;
+use model::field::column::DevupModelColumnDefault;
 
 use crate::revision::DevupSqlRevisionAction;
 
@@ -38,11 +38,10 @@ pub fn generate_revision_action_sql(
                         false => "NOT NULL",
                     },
                 );
-                if column.auto_increment {
-                    if let Some(auto_increment_sql) = strategy.get_auto_increment_sql() {
+                if column.auto_increment
+                    && let Some(auto_increment_sql) = strategy.get_auto_increment_sql() {
                         sql += &format!(" {auto_increment_sql}");
                     }
-                }
                 if column.primary_key {
                     primary_keys.push(column_name);
                 }
@@ -53,8 +52,10 @@ pub fn generate_revision_action_sql(
                             sql += &format!(" DEFAULT `{value}`");
                         }
                         DevupModelColumnDefault::Func(value) => {
-                            sql +=
-                                &format!(" DEFAULT {}", strategy.get_default_function_sql(value));
+                            sql += &format!(
+                                " DEFAULT {}",
+                                strategy.get_default_function_sql(value.as_str())
+                            );
                         }
                         _ => {}
                     }
@@ -228,7 +229,7 @@ pub fn generate_revision_action_sql(
 #[cfg(test)]
 mod tests {
     use database_strategy_mysql::MysqlDatabaseStrategy;
-    use model::column::{DevupModelColumn, DevupModelColumnType};
+    use model::field::column::{DevupModelColumn, DevupModelColumnType};
 
     use super::*;
     use crate::revision::DevupSqlRevisionAction;
@@ -253,7 +254,7 @@ mod tests {
                 },
                 DevupModelColumn {
                     name: "username".to_string(),
-                    r#type: DevupModelColumnType::String(255),
+                    r#type: DevupModelColumnType::String { length: 255 },
                     nullable: false,
                     primary_key: false,
                     auto_increment: false,

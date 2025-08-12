@@ -1,4 +1,4 @@
-use model::{DevupModel, DevupModelFieldType, column::DevupModelColumnIndex};
+use model::{field::DevupModelFieldType, field::column::DevupModelColumnIndex, model::DevupModel};
 
 use crate::revision::{DevupSqlRevision, DevupSqlRevisionAction};
 

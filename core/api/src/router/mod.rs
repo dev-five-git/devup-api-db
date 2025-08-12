@@ -12,9 +12,9 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize, Deserialize)]
 pub enum DevupRouter {
-    Crud(CrudRouter),
-    Auth(AuthRouter),
-    Singleton(SingletonRouter),
-    Custom(CustomRouter),
-    Proxy(ProxyRouter),
+    Crud(Box<CrudRouter>),
+    Auth(Box<AuthRouter>),
+    Singleton(Box<SingletonRouter>),
+    Custom(Box<CustomRouter>),
+    Proxy(Box<ProxyRouter>),
 }

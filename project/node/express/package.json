@@ -4,7 +4,7 @@
     "main": "dist/index.js",
     "types": "dist/index.d.ts",
     "scripts": {
-        "start": "pnpm build &&node dist/index.js",
+        "start": "bun build && bun run dist/index.js",
         "build": "tsc"
     },
     "dependencies": {
@@ -13,6 +13,6 @@
     },
     "devDependencies": {
         "@types/express": "^5.0.3",
-        "typescript": "^5.8.3"
+        "typescript": "^5.9.2"
     }
 }

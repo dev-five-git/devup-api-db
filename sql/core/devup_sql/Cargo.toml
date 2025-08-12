@@ -5,7 +5,7 @@ edition = "2024"
 
 [dependencies]
 model = { path = "../../../core/model" }
-serde_json = "1.0.140"
+serde_json = "1.0.142"
 sqlx = { version = "0.8.6", features = ["any"] }
 sql_utils = { path = "../sql_utils" }
 inflections = "1.1.1"

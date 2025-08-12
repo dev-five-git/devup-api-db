@@ -6,8 +6,9 @@ use database_strategy::{
 };
 use inflections::case::to_snake_case;
 use model::{
-    DevupModel, DevupModelFieldType,
-    column::{DevupModelColumn, DevupModelColumnType},
+    field::DevupModelFieldType,
+    field::column::{DevupModelColumn, DevupModelColumnType},
+    model::DevupModel,
 };
 use serde_json::{Map, Value};
 use sqlx::{
@@ -71,7 +72,7 @@ impl DatabaseStrategy for SqliteDatabaseStrategy {
                     Ok(query
                         .fetch_one(&mut **tx)
                         .await
-                        .and_then(|row| SqliteRowJson::try_from(row))?
+                        .and_then(SqliteRowJson::try_from)?
                         .into())
                 } else {
                     Err(Error::BeginFailed)
@@ -80,7 +81,7 @@ impl DatabaseStrategy for SqliteDatabaseStrategy {
             None => Ok(query
                 .fetch_one(self.pool.as_ref().ok_or(Error::PoolClosed)?)
                 .await
-                .and_then(|row| SqliteRowJson::try_from(row))?
+                .and_then(SqliteRowJson::try_from)?
                 .into()),
         }
     }
@@ -105,8 +106,7 @@ impl DatabaseStrategy for SqliteDatabaseStrategy {
                 if let DatabaseTransaction::Sqlite(tx) = tx {
                     Ok(query
                         .fetch_optional(&mut **tx)
-                        .await?
-                        .and_then(|row| Some(SqliteRowJson::try_from(row)))
+                        .await?.map(SqliteRowJson::try_from)
                         .transpose()?
                         .map(|e| e.into()))
                 } else {
@@ -115,8 +115,7 @@ impl DatabaseStrategy for SqliteDatabaseStrategy {
             }
             None => Ok(query
                 .fetch_optional(self.pool.as_ref().ok_or(Error::PoolClosed)?)
-                .await?
-                .and_then(|row| Some(SqliteRowJson::try_from(row)))
+                .await?.map(SqliteRowJson::try_from)
                 .transpose()?
                 .map(|row| row.into())),
         }
@@ -230,7 +229,7 @@ impl DatabaseStrategy for SqliteDatabaseStrategy {
 
     fn convert_sql_column_type(&self, column: &DevupModelColumn) -> String {
         match &column.r#type {
-            DevupModelColumnType::String(length) => format!("VARCHAR({length})"),
+            DevupModelColumnType::String { length } => format!("VARCHAR({length})"),
             DevupModelColumnType::Integer => "INTEGER".to_string(),
             DevupModelColumnType::Text => "TEXT".to_string(),
             DevupModelColumnType::Boolean => "BOOLEAN".to_string(),
@@ -239,8 +238,8 @@ impl DatabaseStrategy for SqliteDatabaseStrategy {
             DevupModelColumnType::Float => "FLOAT".to_string(),
             DevupModelColumnType::Number => "DECIMAL".to_string(),
             DevupModelColumnType::Date => "DATE".to_string(),
-            DevupModelColumnType::Time(_) => "TIME".to_string(),
-            DevupModelColumnType::DateTime(_) => "DATETIME".to_string(),
+            DevupModelColumnType::Time { timezone: _ } => "TIME".to_string(),
+            DevupModelColumnType::DateTime { timezone: _ } => "DATETIME".to_string(),
             DevupModelColumnType::Binary => "BLOB".to_string(),
             DevupModelColumnType::Enum(hash_set) => {
                 format!(
@@ -316,8 +315,8 @@ impl DatabaseStrategy for SqliteDatabaseStrategy {
             instance_id: {
                 let mut instance_id = Map::new();
                 for field in &model.fields {
-                    if let DevupModelFieldType::Column(column) = field {
-                        if column.primary_key {
+                    if let DevupModelFieldType::Column(column) = field
+                        && column.primary_key {
                             instance_id.insert(
                                 column.name.clone(),
                                 instance
@@ -326,7 +325,6 @@ impl DatabaseStrategy for SqliteDatabaseStrategy {
                                     .clone(),
                             );
                         }
-                    }
                 }
                 instance_id
             },

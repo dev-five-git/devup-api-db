@@ -7,7 +7,7 @@ edition = "2024"
 sqlx = { version = "0.8", features = ["postgres", "mysql", "sqlite"] }
 async-trait = "0.1"
 model = { path = "../../../core/model" }
-serde_json = "1.0.140"
+serde_json = "1.0.142"
 inflections = "1.1.1"
 devup_sql = { path = "../devup_sql" }
 sql_utils = { path = "../sql_utils" }

@@ -10,7 +10,10 @@ use devup_migrate::{
     write_revision,
 };
 use inflections::case::{to_camel_case, to_snake_case};
-use model::{DevupModel, ObjectFieldNameType, get_all_models, get_model};
+use model::{
+    ObjectFieldNameType,
+    model::{DevupModel, get_all_models, get_model},
+};
 use serde_json::Value;
 
 use devup_database_diff::diff_models;
@@ -96,7 +99,7 @@ impl DevupSqlPool {
         let revisions = get_all_revisions(self.revision_path.as_deref()).await?;
         if let Some(revision) = revisions.iter().find(|r| r.version == revision) {
             Ok(if is_up { &revision.up } else { &revision.down }
-                .into_iter()
+                .iter()
                 .map(|a| generate_revision_action_sql(a, &self.options.database_strategy))
                 .collect())
         } else if is_up && revisions.len() as i32 + 1 == revision {
@@ -382,7 +385,7 @@ impl DevupSqlPool {
         });
         obj_mut.insert("__devup_instance_id".to_string(), result.instance_id.into());
 
-        Ok(obj.into())
+        Ok(obj)
     }
 
     pub async fn delete(

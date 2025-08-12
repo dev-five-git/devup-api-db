@@ -11,8 +11,7 @@
         "@devup-sql/postgres": "workspace:*"
     },
     "devDependencies": {
-        "typescript": "^5.8.3",
-        "vite": "^6.3.5"
-    },
-    "packageManager": "pnpm@10.11.0"
+        "typescript": "^5.9.2",
+        "vite": "^7.1.1"
+    }
 }

@@ -4,7 +4,10 @@ use api::get_model_storage;
 use async_trait::async_trait;
 use devup_sql::{DevupSqlFindOption, generate_find_sql_result};
 use inflections::case::to_snake_case;
-use model::{DevupModel, DevupModelFieldType, ObjectFieldNameType, column::DevupModelColumn};
+use model::{
+    ObjectFieldNameType, field::DevupModelFieldType, field::column::DevupModelColumn,
+    model::DevupModel,
+};
 use serde_json::{Map, Value};
 use sql_utils::generate_where_sql;
 use sqlx::{Error, MySql, Postgres, Sqlite, Transaction};
@@ -153,7 +156,7 @@ pub trait DatabaseStrategy: Send + Sync {
         field_name_type: ObjectFieldNameType,
         // option: Option<DevupApiQueryOption>,
     ) -> Result<Vec<Value>, Error> {
-        let q = generate_find_sql_result(&model, option, &get_model_storage());
+        let q = generate_find_sql_result(model, option, &get_model_storage());
         let s = &q.to_sql(field_name_type);
         dbg!(s);
         let result = self.fetch_all(s, &[], tx).await?;
@@ -177,26 +180,26 @@ pub fn add_instance_id(
         let mut instance_id = Map::new();
 
         for field in model.fields.iter() {
-            if let DevupModelFieldType::Column(column) = field {
-                if column.primary_key {
-                    instance_id.insert(
-                        match field_name_type {
-                            ObjectFieldNameType::SnakeCase => to_snake_case(&column.name),
-                            // column name is already camel case
-                            ObjectFieldNameType::CamelCase => column.name.clone(),
-                        },
-                        _obj.get(&match field_name_type {
-                            ObjectFieldNameType::SnakeCase => to_snake_case(&column.name),
-                            // column name is already camel case
-                            ObjectFieldNameType::CamelCase => column.name.clone(),
-                        })
-                        .ok_or(io::Error::new(
-                            io::ErrorKind::InvalidData,
-                            "Primary key not found",
-                        ))?
-                        .clone(),
-                    );
-                }
+            if let DevupModelFieldType::Column(column) = field
+                && column.primary_key
+            {
+                instance_id.insert(
+                    match field_name_type {
+                        ObjectFieldNameType::SnakeCase => to_snake_case(&column.name),
+                        // column name is already camel case
+                        ObjectFieldNameType::CamelCase => column.name.clone(),
+                    },
+                    _obj.get(&match field_name_type {
+                        ObjectFieldNameType::SnakeCase => to_snake_case(&column.name),
+                        // column name is already camel case
+                        ObjectFieldNameType::CamelCase => column.name.clone(),
+                    })
+                    .ok_or(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        "Primary key not found",
+                    ))?
+                    .clone(),
+                );
             }
         }
         instance_id

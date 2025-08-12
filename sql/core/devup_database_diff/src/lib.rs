@@ -1,5 +1,5 @@
 use devup_migrate::revision::DevupSqlRevisionAction;
-use model::{DevupModel, DevupModelFieldType, column::DevupModelColumn};
+use model::{field::DevupModelFieldType, field::column::DevupModelColumn, model::DevupModel};
 
 pub fn diff_models(
     old_models: &[DevupModel],
@@ -156,7 +156,7 @@ fn diff_column(
 
 #[cfg(test)]
 mod diff_column {
-    use model::column::DevupModelColumnType;
+    use model::field::column::DevupModelColumnType;
 
     use super::*;
 
@@ -164,13 +164,29 @@ mod diff_column {
     fn test_no_changes_column() {
         let old_column = DevupModelColumn {
             name: "test".to_string(),
-            r#type: DevupModelColumnType::String(10),
-            ..Default::default()
+            r#type: DevupModelColumnType::String { length: 10 },
+            default: None,
+            nullable: false,
+            primary_key: false,
+            foreign_key: None,
+            unique: None,
+            index: None,
+            auto_increment: false,
+            comment: None,
+            dto: None,
         };
         let new_column = DevupModelColumn {
             name: "test".to_string(),
-            r#type: DevupModelColumnType::String(10),
-            ..Default::default()
+            r#type: DevupModelColumnType::String { length: 10 },
+            default: None,
+            nullable: false,
+            primary_key: false,
+            foreign_key: None,
+            unique: None,
+            index: None,
+            auto_increment: false,
+            comment: None,
+            dto: None,
         };
         assert_eq!(diff_column("test", &old_column, &new_column), vec![]);
     }
@@ -179,13 +195,29 @@ mod diff_column {
     fn test_diff_column_type() {
         let old_column = DevupModelColumn {
             name: "test".to_string(),
-            r#type: DevupModelColumnType::String(10),
-            ..Default::default()
+            r#type: DevupModelColumnType::String { length: 10 },
+            default: None,
+            nullable: false,
+            primary_key: false,
+            foreign_key: None,
+            unique: None,
+            index: None,
+            auto_increment: false,
+            comment: None,
+            dto: None,
         };
         let new_column = DevupModelColumn {
             name: "test".to_string(),
             r#type: DevupModelColumnType::Number,
-            ..Default::default()
+            default: None,
+            nullable: false,
+            primary_key: false,
+            foreign_key: None,
+            unique: None,
+            index: None,
+            auto_increment: false,
+            comment: None,
+            dto: None,
         };
         assert_eq!(
             diff_column("test", &old_column, &new_column),
@@ -201,13 +233,29 @@ mod diff_column {
     fn test_diff_column_type_with_default() {
         let old_column = DevupModelColumn {
             name: "test".to_string(),
-            r#type: DevupModelColumnType::String(10),
-            ..Default::default()
+            r#type: DevupModelColumnType::String { length: 10 },
+            default: None,
+            nullable: false,
+            primary_key: false,
+            foreign_key: None,
+            unique: None,
+            index: None,
+            auto_increment: false,
+            comment: None,
+            dto: None,
         };
         let new_column = DevupModelColumn {
             name: "test".to_string(),
             r#type: DevupModelColumnType::Number,
-            ..Default::default()
+            default: None,
+            nullable: false,
+            primary_key: false,
+            foreign_key: None,
+            unique: None,
+            index: None,
+            auto_increment: false,
+            comment: None,
+            dto: None,
         };
         let revisions = diff_column("test", &old_column, &new_column);
         assert_eq!(revisions.len(), 1);

@@ -1,4 +1,4 @@
-use devup_node_struct::column::devup_model_column::JsDevupModelColumn;
+use devup_node_struct::field::column::JsDevupModelColumn;
 
 #[napi(object)]
 pub struct JsDevupSqlRevisionAction {

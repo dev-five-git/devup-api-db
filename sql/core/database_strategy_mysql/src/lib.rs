@@ -6,8 +6,9 @@ use database_strategy::{
 };
 use inflections::case::to_snake_case;
 use model::{
-    DevupModel, DevupModelFieldType,
-    column::{DevupModelColumn, DevupModelColumnType},
+    field::DevupModelFieldType,
+    field::column::{DevupModelColumn, DevupModelColumnType},
+    model::DevupModel,
 };
 use serde_json::{Map, Value};
 use sql_utils::generate_where_sql;
@@ -214,7 +215,7 @@ impl DatabaseStrategy for MysqlDatabaseStrategy {
 
     fn convert_sql_column_type(&self, column: &DevupModelColumn) -> String {
         match &column.r#type {
-            DevupModelColumnType::String(length) => format!("VARCHAR({length})"),
+            DevupModelColumnType::String { length } => format!("VARCHAR({length})"),
             DevupModelColumnType::Integer => "INTEGER".to_string(),
             DevupModelColumnType::Float => "FLOAT".to_string(),
             DevupModelColumnType::Boolean => "BOOLEAN".to_string(),
@@ -223,10 +224,10 @@ impl DatabaseStrategy for MysqlDatabaseStrategy {
             DevupModelColumnType::BigInteger => "BIGINT".to_string(),
             DevupModelColumnType::Number => "DECIMAL".to_string(),
             DevupModelColumnType::Date => "DATE".to_string(),
-            DevupModelColumnType::Time(timezone) => {
+            DevupModelColumnType::Time { timezone } => {
                 format!("TIME{}", if *timezone { " WITH TIME ZONE" } else { "" })
             }
-            DevupModelColumnType::DateTime(timezone) => {
+            DevupModelColumnType::DateTime { timezone } => {
                 format!("DATETIME{}", if *timezone { " WITH TIME ZONE" } else { "" })
             }
             DevupModelColumnType::Binary => "BLOB".to_string(),
@@ -334,8 +335,8 @@ impl DatabaseStrategy for MysqlDatabaseStrategy {
                 instance_id: {
                     let mut instance_id = Map::new();
                     for field in &model.fields {
-                        if let DevupModelFieldType::Column(column) = field {
-                            if column.primary_key {
+                        if let DevupModelFieldType::Column(column) = field
+                            && column.primary_key {
                                 instance_id.insert(
                                     column.name.clone(),
                                     instance
@@ -344,7 +345,6 @@ impl DatabaseStrategy for MysqlDatabaseStrategy {
                                         .clone(),
                                 );
                             }
-                        }
                     }
                     instance_id
                 },

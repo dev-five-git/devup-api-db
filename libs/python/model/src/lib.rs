@@ -7,8 +7,11 @@ use std::sync::Mutex;
 
 use api::add_model;
 use model::{
-    DevupModel,
-    column::{DevupModelColumn, DevupModelColumnType, DevupModelFieldType},
+    field::{
+        DevupModelFieldType,
+        column::{DevupModelColumn, DevupModelColumnType},
+    },
+    model::DevupModel,
 };
 use once_cell::sync::Lazy;
 use pyo3::{

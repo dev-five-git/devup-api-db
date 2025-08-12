@@ -6,8 +6,9 @@ use database_strategy::{
 };
 use inflections::case::to_snake_case;
 use model::{
-    DevupModel, DevupModelFieldType,
-    column::{DevupModelColumn, DevupModelColumnType},
+    field::DevupModelFieldType,
+    field::column::{DevupModelColumn, DevupModelColumnType},
+    model::DevupModel,
 };
 use serde_json::{Map, Value};
 use sqlx::{
@@ -214,7 +215,7 @@ impl DatabaseStrategy for PostgresDatabaseStrategy {
 
     fn convert_sql_column_type(&self, column: &DevupModelColumn) -> String {
         match &column.r#type {
-            DevupModelColumnType::String(length) => format!("VARCHAR({length})"),
+            DevupModelColumnType::String { length } => format!("VARCHAR({length})"),
             DevupModelColumnType::Integer => {
                 if column.auto_increment {
                     "SERIAL".to_string()
@@ -229,10 +230,10 @@ impl DatabaseStrategy for PostgresDatabaseStrategy {
             DevupModelColumnType::Float => "FLOAT".to_string(),
             DevupModelColumnType::Number => "DECIMAL".to_string(),
             DevupModelColumnType::Date => "DATE".to_string(),
-            DevupModelColumnType::Time(timezone) => {
+            DevupModelColumnType::Time { timezone } => {
                 format!("TIME{}", if *timezone { " WITH TIME ZONE" } else { "" })
             }
-            DevupModelColumnType::DateTime(timezone) => {
+            DevupModelColumnType::DateTime { timezone } => {
                 format!("DATETIME{}", if *timezone { " WITH TIME ZONE" } else { "" })
             }
             DevupModelColumnType::Binary => "BYTEA".to_string(),
@@ -295,8 +296,8 @@ impl DatabaseStrategy for PostgresDatabaseStrategy {
             instance_id: {
                 let mut instance_id = Map::new();
                 for field in &model.fields {
-                    if let DevupModelFieldType::Column(column) = field {
-                        if column.primary_key {
+                    if let DevupModelFieldType::Column(column) = field
+                        && column.primary_key {
                             instance_id.insert(
                                 column.name.clone(),
                                 instance
@@ -305,7 +306,6 @@ impl DatabaseStrategy for PostgresDatabaseStrategy {
                                     .clone(),
                             );
                         }
-                    }
                 }
                 instance_id
             },

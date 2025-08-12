@@ -253,14 +253,13 @@ impl DevupNodeSqlPool {
     #[napi]
     pub async fn save(
         &self,
-        mut obj: Value,
+        obj: Value,
         tx: Option<&mut DevupNodeSqlTransaction>,
     ) -> napi::Result<Value> {
-        Ok(self
-            .inner
-            .save(&mut obj, tx.map(|tx| &mut tx.inner))
+        self.inner
+            .save(&obj, tx.map(|tx| &mut tx.inner))
             .await
-            .map_err(to_napi_error)?)
+            .map_err(to_napi_error)
     }
 
     #[napi]
@@ -269,11 +268,10 @@ impl DevupNodeSqlPool {
         obj: Value,
         tx: Option<&mut DevupNodeSqlTransaction>,
     ) -> napi::Result<()> {
-        Ok(self
-            .inner
+        self.inner
             .delete(&obj, tx.map(|tx| &mut tx.inner))
             .await
-            .map_err(to_napi_error)?)
+            .map_err(to_napi_error)
     }
 
     #[napi]
@@ -282,14 +280,13 @@ impl DevupNodeSqlPool {
         model_name: String,
         tx: Option<&mut DevupNodeSqlTransaction>,
     ) -> napi::Result<Vec<Value>> {
-        Ok(self
-            .inner
+        self.inner
             .find(&model_name, tx.map(|tx| &mut tx.inner))
             .await
-            .map_err(to_napi_error)?)
+            .map_err(to_napi_error)
     }
 }
 
 fn to_napi_error<T: fmt::Display>(e: T) -> napi::Error {
-    return napi::Error::new(napi::Status::GenericFailure, e.to_string());
+    napi::Error::new(napi::Status::GenericFailure, e.to_string())
 }

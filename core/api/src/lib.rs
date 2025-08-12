@@ -3,6 +3,7 @@ pub mod auth;
 pub mod router;
 
 use crate::router::{AuthRouter, CrudRouter, CustomRouter, ProxyRouter, SingletonRouter};
+use model::model::DevupModel;
 use once_cell::sync::Lazy;
 use schema::DevupSchema;
 use std::{
@@ -126,25 +127,25 @@ pub fn get_all_schemas() -> Vec<Arc<DevupSchema>> {
 
 // Model
 
-static MODEL_MAP: Lazy<Mutex<HashMap<String, Arc<model::DevupModel>>>> =
+static MODEL_MAP: Lazy<Mutex<HashMap<String, Arc<DevupModel>>>> =
     Lazy::new(|| Mutex::new(HashMap::new()));
 
-pub fn add_model(model: model::DevupModel) {
+pub fn add_model(model: DevupModel) {
     let mut model_map = MODEL_MAP.lock().unwrap();
     model_map.insert(model.name.clone(), Arc::new(model));
 }
 
-pub fn get_model(name: &str) -> Option<Arc<model::DevupModel>> {
+pub fn get_model(name: &str) -> Option<Arc<DevupModel>> {
     let model_map = MODEL_MAP.lock().unwrap();
     model_map.get(name).cloned()
 }
 
-pub fn get_all_models() -> Vec<Arc<model::DevupModel>> {
+pub fn get_all_models() -> Vec<Arc<DevupModel>> {
     let model_map = MODEL_MAP.lock().unwrap();
     model_map.values().cloned().collect()
 }
 
-pub fn get_model_storage() -> HashMap<String, Arc<model::DevupModel>> {
+pub fn get_model_storage() -> HashMap<String, Arc<DevupModel>> {
     let model_map = MODEL_MAP.lock().unwrap();
     model_map
         .iter()

@@ -2,27 +2,33 @@
   "type": "module",
   "name": "devup-api",
   "scripts": {
-    "build": "node build.js && pnpm -r --workspace-concurrency 1 build",
-    "build:debug": "node build.js && pnpm -r --workspace-concurrency 1 build:debug",
-    "build:sqlite": "pnpm -F sqlite build",
+    "build": "bunx nx run-many -t build",
+    "build:debug": "bun run build.js && bunx nx run-many -t test build:debug",
+    "build:sqlite": "bunx nx run-many -t test @devup-sql/sqlite",
     "project:fastapi": "cd project/python/fastapi && uvicorn main:app --reload",
     "test": "cargo test && node test.js",
     "test:vitest": "vitest --run"
   },
+  "workspaces": [
+    "sql/libs/node/*",
+    "libs/node/*",
+    "apps/*",
+    "project/node/*"
+  ],
   "devDependencies": {
     "@devup-sql/sqlite": "workspace:*",
     "@devup-sql/postgres": "workspace:*",
     "@devup-sql/mysql": "workspace:*",
     "@devup-api/model": "workspace:*",
-    "@types/node": "^22.15.21",
-    "eslint": "^9.27.0",
+    "@types/node": "^24.2.1",
+    "eslint": "^9.33.0",
     "eslint-plugin-devup": "^2.0.5",
     "reflect-metadata": "^0.2.2",
     "tree-kill": "^1.2.2",
-    "typescript": "^5.8.3",
-    "vitest": "^3.1.4",
-    "wait-on": "^8.0.3",
-    "@vitejs/plugin-react-swc": "^3.10.0"
-  },
-  "packageManager": "pnpm@10.11.0"
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.4",
+    "wait-on": "^8.0.4",
+    "@vitejs/plugin-react-swc": "^4.0.0",
+    "nx": "21.3.11"
+  }
 }

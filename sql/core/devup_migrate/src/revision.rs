@@ -1,5 +1,5 @@
 use chrono::{DateTime, Utc};
-use model::column::{DevupModelColumn, DevupModelColumnDefault, DevupModelColumnType};
+use model::field::column::{DevupModelColumn, DevupModelColumnDefault, DevupModelColumnType};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
