@@ -1,0 +1,22 @@
+{
+    "$schema": "../../../node_modules/nx/schemas/nx-schema.json",
+    "name": "@devup-api/router",
+    "targets": {
+        "build": {
+            "executor": "nx:run-commands",
+            "options": {
+                "command": "napi build --platform --release",
+                "cwd": "libs/node/router"
+            },
+            "inputs": [
+                "default",
+                "^default"
+            ],
+            "outputs": [
+                "{projectRoot}/index.js",
+                "{projectRoot}/index.d.ts",
+                "{projectRoot}/*.node"
+            ]
+        }
+    }
+}
