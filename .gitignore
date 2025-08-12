@@ -17,3 +17,4 @@ tsconfig.tsbuildinfo
 .github/instructions/nx.instructions.md
 index.d.ts
 index.js
+*.node

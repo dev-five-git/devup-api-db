@@ -20,12 +20,22 @@
   },
   "scripts": {
     "artifacts": "napi artifacts",
-    "build:release": "napi build --platform --release",
-    "build:debug": "napi build --platform",
-    "build": "napi build --platform",
+    "build:release": "cargo clean && napi build --no-const-enum --platform --release",
+    "build:debug": "cargo clean && napi build --no-const-enum --platform",
+    "build": "cargo clean && napi build --no-const-enum --platform",
     "prepublishOnly": "napi prepublish -t npm",
     "test": "echo 'test'",
     "universal": "napi universal",
     "version": "napi version"
+  },
+  "nx": {
+    "targets": {
+      "build": {
+        "inputs": [
+          "^default",
+          "{workspaceRoot}/libs/node/struct/**/*"
+        ]
+      }
+    }
   }
 }

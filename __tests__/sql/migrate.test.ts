@@ -4,6 +4,7 @@ import { existsSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 
 import {
   Column,
+  createModel,
   DevupModel,
   DevupModelColumnType,
   Func,
@@ -24,6 +25,14 @@ describe.sequential('sqlite', async () => {
   })
   describe('migrate', () => {
     it('test', async () => {
+      createModel({
+        name: 'User',
+        fields: {
+          id: {
+            type: 'BigInteger',
+          },
+        },
+      })
       @Model()
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       class User extends DevupModel {

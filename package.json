@@ -2,9 +2,8 @@
   "type": "module",
   "name": "devup-api",
   "scripts": {
-    "build": "bunx nx run-many -t build",
-    "build:debug": "bun run build.js && bunx nx run-many -t test build:debug",
-    "build:sqlite": "bunx nx run-many -t test @devup-sql/sqlite",
+    "build": "npx nx run-many -t build --parallel false -p @devup-sql/* && npx nx run-many -t build",
+    "build:debug": "npx nx run-many -t build:debug --parallel false -p @devup-sql/* && npx nx run-many -t build:debug",
     "project:fastapi": "cd project/python/fastapi && uvicorn main:app --reload",
     "test": "cargo test && node test.js",
     "test:vitest": "vitest --run"
