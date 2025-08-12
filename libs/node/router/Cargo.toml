@@ -8,10 +8,10 @@ crate-type = ["cdylib"]
 
 [dependencies]
 # Default enable napi4 feature, see https://nodejs.org/api/n-api.html#node-api-version-matrix
-napi = { version = "2.16.17", default-features = false, features = ["napi5"] }
-napi-derive = "2.16.13"
+napi = { version = "3.2.2", default-features = false, features = ["napi5"] }
+napi-derive = "3.2.2"
 api = { path = "../../../core/api" }
 utils = { path = "../../../core/utils" }
 
 [build-dependencies]
-napi-build = "2.2.1"
+napi-build = "2.2.3"

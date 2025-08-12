@@ -4,13 +4,13 @@
   "main": "index.js",
   "types": "index.d.ts",
   "napi": {
-    "name": "router",
+    "binaryName": "router",
     "triples": {}
   },
   "license": "MIT",
   "devDependencies": {
-    "@napi-rs/cli": "^2.18.4",
-    "ava": "^6.3.0"
+    "@napi-rs/cli": "^3.1.3",
+    "ava": "^6.4.1"
   },
   "ava": {
     "timeout": "3m"
